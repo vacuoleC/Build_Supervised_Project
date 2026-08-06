@@ -12,7 +12,7 @@
 
 A **meta-skill (project factory)** that turns any long-running automation, research, content, or software project into a governed, resumable project — by interviewing you, freezing an approved design, and generating exactly **one** project-specific Controller Skill. It never executes the project's business work itself.
 
-**Version:** 0.1.1-dev · **License:** MIT
+**Version:** 0.1.2-dev · **License:** MIT
 
 #### What it does
 
@@ -95,7 +95,7 @@ skill/build-supervised-project/
 
 Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin variant (`plugin/`) adds Codex plugin metadata (`.codex-plugin/plugin.json`) for marketplace-style installation.
 
-#### Known vulnerabilities (v0.1.0 audit — fixed in 0.1.1-dev)
+#### Known vulnerabilities (v0.1.0 audit — fixed in 0.1.1/0.1.2-dev)
 
 An audit was performed on 2026-08-07 against release 0.1.0 (real installation + full workflow simulation + source review). **11 issues found; 3 high, 5 medium, 3 low.** The core governance gates (freeze, 5-layer validation, fail-closed hooks) held up in simulation; the weak points are the **trust root**: hashes bind intent only by convention, not cryptographically.
 
@@ -129,7 +129,7 @@ MIT
 
 一个**元技能（项目工厂）**：通过引导式访谈、设计冻结和批准机制，把任何一个长期运行的自动化 / 研究 / 内容 / 软件项目，转化为一个有治理、可恢复的受监管项目——每个项目只生成**一个**项目控制器 Skill。本技能自身从不执行项目的业务工作。
 
-**版本：** 0.1.1-dev · **许可证：** MIT
+**版本：** 0.1.2-dev · **许可证：** MIT
 
 #### 它能帮你做什么
 
@@ -212,7 +212,7 @@ skill/build-supervised-project/
 
 在 Claude Code、Codex、Cline、Roo Code 里都能当普通技能用。插件版（`plugin/`）额外带 Codex 插件元数据（`.codex-plugin/plugin.json`），支持按插件市场的方式安装。
 
-#### 已知漏洞（0.1.0 审计——已在 0.1.1-dev 修复）
+#### 已知漏洞（0.1.0 审计——已在 0.1.1/0.1.2-dev 修复）
 
 2026-08-07 对 0.1.0 发布版做了审计（真实安装 + 全流程模拟 + 源码审查），共发现 **11 项问题：3 高、5 中、3 低**。核心治理闸门（冻结、五层校验、fail-closed 钩子）在模拟中全部真实生效；薄弱环节集中在**信任根**：哈希绑定靠约定而非密码学保证。
 

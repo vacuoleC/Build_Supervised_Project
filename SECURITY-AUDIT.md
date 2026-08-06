@@ -144,6 +144,17 @@
 
 > 修复验证：0.1.1 运行时全流程冒烟测试通过——错误 subject_hash 被拒、未答 blocking 问题被拒、正确哈希记录与 freeze 正常。
 
+## 二点六、0.1.2 修复（2026-08-07，基于 3.1 本机模拟报告）
+
+| 项 | 内容 | 文件 | 验证（3.3 模拟） |
+|---|---|---|---|
+| F1 | 模板布尔字段（`required`/`read_only` 去引号） | `frozen-design.yaml.tmpl` | ✅ 3.3 冻结一次通过，不再依赖手写布尔 |
+| F2 | `evidence_refs` 写后引用语义 | `candidate-approval.yaml.tmpl` + `SKILL.md` | ✅ 3.3 物化一次成功，无 plan_changed |
+| F3 | 安装剥离 `.git` 防嵌入式仓库 | `SKILL.md` | ✅ 3.3 无 gitlink |
+| F5 | preflight `venv_hint`（pipx/uv 路径提示） | `preflight.py` | ✅ 字段存在，PATH 正常时 null（符合设计） |
+
+> 0.1.2 无运行时改动（wheel 仍 0.1.1）；3.3 全流程零故障、零重试。
+
 ## 三、优先修复建议
 
 **第一批（高 · 治理完整性）**
