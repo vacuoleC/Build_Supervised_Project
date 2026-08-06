@@ -1,0 +1,28 @@
+approval_id: "<uuid-v4>"
+project_uid: "<project-uuid-v4>"
+lifecycle_epoch: 1
+policy_type: explicit
+action: freeze_candidate
+subject_type: candidate
+subject_uid: "<candidate-uuid-v4>"
+subject_hash: "<candidate-manifest-sha256>"
+scope:
+  project_uid: "<project-uuid-v4>"
+  lifecycle_epoch: 1
+  actions: [freeze_candidate]
+  work_item_uids: []
+  path_prefixes: []
+  change_request_id: null
+  candidate_manifest_hash: "<candidate-manifest-sha256>"
+issued_by:
+  actor_type: user
+  actor_id: "<authenticated-user-id>"
+  authenticated_by: host-session
+issued_at: "<utc-timestamp>"
+expires_at: null
+max_uses: 1
+used_count: 0
+reusable: false
+revoked_at: null
+evidence_refs:
+  - "<relative-user-directive-evidence-path>"

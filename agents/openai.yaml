@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Supervised Project"
+  short_description: "Create one governed Controller Skill per project"
+  default_prompt: "Use $build-supervised-project to interview me and create a validated supervised project Controller."
