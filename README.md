@@ -95,25 +95,9 @@ skill/build-supervised-project/
 
 Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin variant (`plugin/`) adds Codex plugin metadata (`.codex-plugin/plugin.json`) for marketplace-style installation.
 
-#### Known vulnerabilities (v0.1.0 audit — fixed in 0.1.1/0.1.2-dev)
+#### Security
 
-An audit was performed on 2026-08-07 against release 0.1.0 (real installation + full workflow simulation + source review). **11 issues found; 3 high, 5 medium, 3 low.** The core governance gates (freeze, 5-layer validation, fail-closed hooks) held up in simulation; the weak points are the **trust root**: hashes bind intent only by convention, not cryptographically.
-
-| ID | Issue | Severity | Summary |
-|---|---|---|---|
-| VUL-01 | Approval records are unsigned; fields are tamperable | 🔴 High | `issued_at`, `approval_id`, `subject_hash` are writable strings; editing `issued_at` passed validation during a materialization recovery |
-| VUL-02 | Decision `subject_hash` has no content binding | 🔴 High | Only checked as 64-hex; can be computed from arbitrary strings, so records don't prove what was approved |
-| VUL-03 | Materialization recovery deadlock (time vs hash) | 🔴 High | Clock skew between approval timestamp and host clock makes recovery impossible without manual file rewriting |
-| VUL-04 | Stale lock files permanently stall recovery | 🟡 Medium | `.git/index.lock` residue blocks materialization with no cleanup command |
-| VUL-05 | `pending_questions` can be silently cleared | 🟡 Medium | Freeze gate only checks "list non-empty"; a `pending_questions: []` record clears it without verifying answers |
-| VUL-06 | Scripts trust PATH's `supervised` with no source check | 🟡 Medium | `shutil.which("supervised")` picks the first match; a polluted PATH can hijack the whole flow |
-| VUL-07 | Trust root lives in an unversioned local directory | 🟡 Medium | `.supervised-candidates/` is git-excluded; evidence chain has no VCS, backup, or sync |
-| VUL-08 | "No Git" contradicts mandatory Git init | 🟡 Medium | SKILL.md implies Git is optional but the runtime requires it; users are forced to approve what they declined |
-| VUL-09 | preflight relies on a relative layout assumption | 🟢 Low | Wheel discovery via `parents[1]` breaks under deeper host nesting |
-| VUL-10 | validate timeout leaves no cleanup | 🟢 Low | Killed subprocess can leave partial candidate state |
-| VUL-11 | No credential/permission verification in interviews | 🟢 Low | Environment claims are accepted on trust; a hidden token is never detected |
-
-**Status (dev branch):** All 11 issues are fixed in `0.1.1-dev` — approval bytes are bound to the materialization transaction (VUL-01), decision hashes bind the canonical subject (VUL-02), recovery gains clock tolerance and `--force-recover` (VUL-03), stale locks self-clean (VUL-04), pending questions have a lifecycle (VUL-05), preflight pins the runtime path (VUL-06), evidence copies enter version control (VUL-07), SKILL.md matches runtime Git behavior (VUL-08), plus robustness fixes (VUL-09/10/11). See `SECURITY-AUDIT.md` for the full report and per-fix locations.
+An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed in 0.1.1/0.1.2. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
 
 #### License
 
@@ -212,25 +196,9 @@ skill/build-supervised-project/
 
 在 Claude Code、Codex、Cline、Roo Code 里都能当普通技能用。插件版（`plugin/`）额外带 Codex 插件元数据（`.codex-plugin/plugin.json`），支持按插件市场的方式安装。
 
-#### 已知漏洞（0.1.0 审计——已在 0.1.1/0.1.2-dev 修复）
+#### 安全
 
-2026-08-07 对 0.1.0 发布版做了审计（真实安装 + 全流程模拟 + 源码审查），共发现 **11 项问题：3 高、5 中、3 低**。核心治理闸门（冻结、五层校验、fail-closed 钩子）在模拟中全部真实生效；薄弱环节集中在**信任根**：哈希绑定靠约定而非密码学保证。
-
-| 编号 | 问题 | 级别 | 摘要 |
-|---|---|---|---|
-| VUL-01 | 批准记录无签名，字段可篡改 | 🔴 高 | `issued_at`、`approval_id`、`subject_hash` 都是可写字符串；物化恢复中直接改时间戳即通过校验 |
-| VUL-02 | 决策 `subject_hash` 无内容绑定 | 🔴 高 | 只校验 64 位 hex，可从任意字符串构造；记录无法证明"当时批准了什么" |
-| VUL-03 | 物化恢复死锁（时间↔哈希） | 🔴 高 | 批准时间戳与主机时钟偏差时，恢复在数学上不可能，只能手工改文件 |
-| VUL-04 | 锁文件残留永久卡死 | 🟡 中 | `.git/index.lock` 残留阻塞物化，无清理命令 |
-| VUL-05 | `pending_questions` 可被静默清空 | 🟡 中 | 冻结闸门只查"列表非空"；提交空列表即可清空，不验证问题是否真被回答 |
-| VUL-06 | 脚本信任 PATH 中的 `supervised` | 🟡 中 | `shutil.which` 取第一个匹配；PATH 被污染可劫持整个流程 |
-| VUL-07 | 信任根位于未版本控制目录 | 🟡 中 | `.supervised-candidates/` 被 git 排除；证据链无版本控制、无备份、无同步 |
-| VUL-08 | "不初始化 Git"与运行时强制 Git 矛盾 | 🟡 中 | SKILL.md 暗示 Git 可选但运行时强制；用户被迫批准自己拒绝过的选项 |
-| VUL-09 | preflight 依赖相对目录假设 | 🟢 低 | `parents[1]` 定位 wheel，宿主嵌套更深时失效 |
-| VUL-10 | validate 超时无清理 | 🟢 低 | 被杀死的子进程可能残留不完整候选状态 |
-| VUL-11 | 访谈无凭据/权限核验 | 🟢 低 | 环境声明只凭口头确认；隐藏的 token 永远不会被发现 |
-
-**修复状态（dev 分支）：** 11 项问题已在 `0.1.1-dev` 全部修复——批准字节绑定物化事务（VUL-01）、决策哈希绑定规范主题（VUL-02）、恢复增加时钟容差与 `--force-recover`（VUL-03）、陈旧锁自动清理（VUL-04）、pending 问题生命周期（VUL-05）、preflight 固定运行时路径（VUL-06）、证据副本进入版本控制（VUL-07）、SKILL.md 与运行时 Git 行为对齐（VUL-08）、健壮性修复（VUL-09/10/11）。完整报告与各修复位置见 `SECURITY-AUDIT.md`。
+0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1/0.1.2 全部修复。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
 
 #### 许可证
 
