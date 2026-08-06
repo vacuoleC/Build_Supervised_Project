@@ -11,9 +11,31 @@ from pathlib import Path
 SUPPORTED_RUNTIME_LINE = (0, 1)
 
 
+def _runtime_roots() -> list[Path]:
+    """Locate the bundled wheel across supported skill layouts.
+
+    Layouts probed, most specific first:
+      1. <skill>/scripts/../assets/runtime            (standalone skill)
+      2. <skill>/../skills/<name>/assets/runtime      (plugin: skills/<name>/scripts/...)
+      3. upward scan for an assets/runtime directory  (any deeper host nesting)
+    """
+    here = Path(__file__).resolve()
+    candidates: list[Path] = [
+        here.parents[1] / "assets" / "runtime",
+        here.parents[2] / "assets" / "runtime",
+    ]
+    for parent in here.parents:
+        candidate = parent / "assets" / "runtime"
+        if candidate not in candidates:
+            candidates.append(candidate)
+    return [c for c in candidates if c.is_dir()]
+
+
 def _recovery_commands() -> list[str]:
-    runtime_root = Path(__file__).resolve().parents[1] / "assets" / "runtime"
-    wheels = sorted(runtime_root.glob("supervised_project-0.1.*-py3-none-any.whl"))
+    wheels: list[Path] = []
+    for runtime_root in _runtime_roots():
+        wheels.extend(sorted(runtime_root.glob("supervised_project-0.1.*-py3-none-any.whl")))
+    wheels = sorted(set(wheels))
     if len(wheels) == 1:
         wheel = str(wheels[0].resolve())
         return [
@@ -50,6 +72,10 @@ def main() -> int:
         return _failure(
             "runtime_missing", "The deterministic supervised-project runtime is unavailable."
         )
+    try:
+        executable = str(Path(executable).resolve())
+    except OSError:
+        pass
     runtime_version = ""
     version_returncode = 1
     try:
@@ -92,6 +118,7 @@ def main() -> int:
             {
                 "status": "ok",
                 "runtime_version": runtime_version,
+                "runtime_path": executable,
                 "validated_resources": resources["validated_count"],
             },
             sort_keys=True,

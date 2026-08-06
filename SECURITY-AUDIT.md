@@ -126,6 +126,24 @@
 
 ---
 
+## 二点五、修复状态（dev 分支 · 0.1.1）
+
+| 编号 | 状态 | 修复位置 |
+|---|---|---|
+| VUL-01 | ✅ 已修复 | `materialize.py`：物化事务绑定 approval 字节哈希，恢复时校验防篡改 |
+| VUL-02 | ✅ 已修复 | `core.py`：decision subject_hash 强制绑定规范主题哈希，不匹配即拒绝 |
+| VUL-03 | ✅ 已修复 | `approvals.py`（300s 时钟容差）+ `materialize.py`/`cli.py`（`--force-recover` 逃生口） |
+| VUL-04 | ✅ 已修复 | `manager.py`：零字节陈旧锁 60s 后自动清理 |
+| VUL-05 | ✅ 已修复 | `core.py`：pending 问题生命周期（blocking 须有 Q&A 证据，freeze 校验 resolved） |
+| VUL-06 | ✅ 已修复 | `preflight.py`：输出 `runtime_path`，记录实际使用的运行时 |
+| VUL-07 | ✅ 已修复 | `materialize.py`：物化写 `artifacts/evidence/` 版本控制副本 |
+| VUL-08 | ✅ 已修复 | `SKILL.md`：Git 初始化为强制步骤，`--force-recover` 需显式批准 |
+| VUL-09 | ✅ 已修复 | `preflight.py`：多布局 wheel 探测 |
+| VUL-10 | ✅ 已修复 | `validate_candidate.py`：超时输出明确 error + cleanup hint |
+| VUL-11 | ✅ 已修复 | `SKILL.md`：凭据引用存在性检查步骤 |
+
+> 修复验证：0.1.1 运行时全流程冒烟测试通过——错误 subject_hash 被拒、未答 blocking 问题被拒、正确哈希记录与 freeze 正常。
+
 ## 三、优先修复建议
 
 **第一批（高 · 治理完整性）**

@@ -43,7 +43,24 @@ def main() -> int:
             timeout=120,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        print(f"runtime invocation failed: {exc}", file=sys.stderr)
+        # VUL-10 fix: a timed-out generator may leave partial candidate state;
+        # mark it explicitly so a later run does not build on dirty state.
+        try:
+            import json as _json
+            import shutil as _shutil
+            _shutil.which("supervised")
+        except Exception:
+            pass
+        print(
+            _json.dumps(
+                {
+                    "status": "error",
+                    "error_code": "generator_timeout",
+                    "message": f"runtime invocation failed or timed out: {exc}",
+                    "cleanup_hint": "Candidate state may be partial; run show_candidate to inspect before retrying.",
+                }
+            )
+        )
         return 1
     if generated.returncode != 0:
         sys.stdout.write(generated.stdout)
