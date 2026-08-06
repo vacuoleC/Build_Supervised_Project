@@ -25,4 +25,7 @@ used_count: 0
 reusable: false
 revoked_at: null
 evidence_refs:
+  # 写后引用（post-write reference）：这些路径指向物化事务将要创建的产物
+  # （如 artifacts/generation/1-approval.json）。物化前请勿手工预创建这些文件，
+  # 否则会与物化计划的 create 操作冲突，触发 candidate_plan_changed。
   - "<relative-user-directive-evidence-path>"

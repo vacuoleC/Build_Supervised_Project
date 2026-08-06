@@ -31,6 +31,23 @@ def _runtime_roots() -> list[Path]:
     return [c for c in candidates if c.is_dir()]
 
 
+def _venv_hint(executable: Path) -> str | None:
+    """Return a short hint about the runtime's install location when it is
+    not on the user's PATH, so the caller can fix their shell environment."""
+    try:
+        resolved = executable.resolve()
+    except OSError:
+        return None
+    if resolved.parent == resolved.parents[0]:
+        return None
+    if "pipx" in resolved.parts or "uv" in resolved.parts:
+        return (
+            f"Runtime lives at {resolved} but may not be on PATH; "
+            "run 'pipx ensurepath' or export the bin directory once."
+        )
+    return None
+
+
 def _recovery_commands() -> list[str]:
     wheels: list[Path] = []
     for runtime_root in _runtime_roots():
@@ -120,6 +137,7 @@ def main() -> int:
                 "runtime_version": runtime_version,
                 "runtime_path": executable,
                 "validated_resources": resources["validated_count"],
+                "venv_hint": _venv_hint(Path(executable)),
             },
             sort_keys=True,
         )

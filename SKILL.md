@@ -11,7 +11,7 @@ Generate exactly one Controller Skill at `skills/<project-slug>-controller/SKILL
 
 ## Preflight
 
-Resolve this Skill directory from the loaded Skill path, then run `scripts/preflight.py`. If the `supervised-project` runtime is missing or incompatible, report the exact installation command and request approval before installing it. Do not replace the runtime with inline or temporary generator code.
+Resolve this Skill directory from the loaded Skill path, then run `scripts/preflight.py`. If the `supervised-project` runtime is missing or incompatible, report the exact installation command and request approval before installing it. Do not replace the runtime with inline or temporary generator code. When installing the Skill into a host project (e.g. copying into `VM/.claude/skills/`), strip any `.git` directory from the copy — an embedded repository turns the Skill into a gitlink (submodule reference) on commit and its contents are lost on clone.
 
 Start an isolated candidate with `scripts/start_candidate.py --project <root>`. Preserve the returned candidate path for every later call. Candidate work must stay under `.supervised-candidates/` or the runtime-selected external fallback; do not write governance files into the project before materialization approval.
 
@@ -102,7 +102,7 @@ Do not describe installed files as active. Installation ends at `installed_inact
 
 ## Materialize only after approval
 
-Translate the user's explicit candidate approval into a schema-valid record based on `assets/candidate-approval.yaml.tmpl`; do not add fields outside the approval schema. Bind `subject_uid` to the candidate ID, bind the project UID directly, and bind both `subject_hash` and `scope.candidate_manifest_hash` to the exact candidate manifest hash. Before asking for approval, show that this manifest hash transitively binds the displayed candidate revision, target root, and planned-operations hash. Preserve the user directive as evidence; do not invent approval.
+Translate the user's explicit candidate approval into a schema-valid record based on `assets/candidate-approval.yaml.tmpl`; do not add fields outside the approval schema. Bind `subject_uid` to the candidate ID, bind the project UID directly, and bind both `subject_hash` and `scope.candidate_manifest_hash` to the exact candidate manifest hash. Before asking for approval, show that this manifest hash transitively binds the displayed candidate revision, target root, and planned-operations hash. Preserve the user directive as evidence; do not invent approval. Note that `evidence_refs` in the approval record are post-write references to artifacts the materialization transaction will create — do not pre-create those files, or the plan check will fail with `candidate_plan_changed`.
 
 Run `scripts/materialize_candidate.py` with the approved record and a UUIDv4 workspace instance ID. Git initialization is required by the runtime; present it as a mandatory step and obtain explicit approval for `--approve-git-init` (the user decides whether the project becomes a repository, not whether initialization happens). Materialization must use exact staging and the runtime transaction/WAL path. If recovery is needed after a partial materialization, reuse the original `--workspace-instance-id`; use `--force-recover` only after explicit user approval, as it repairs runtime-owned artifact bytes from the bound transaction.
 

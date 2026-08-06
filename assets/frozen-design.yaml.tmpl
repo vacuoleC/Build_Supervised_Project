@@ -17,13 +17,13 @@ inputs:
     license: "<license-or-terms>"
     version: "<version>"
     sha256: "<lowercase-sha256-or-runtime-verification>"
-    read_only: "<true-or-false>"
+    read_only: true   # 布尔值（不带引号）；运行时要求 bool，写 "true" 字符串会被拒绝
     sensitivity: "<public|internal|restricted|confidential>"
 deliverables:
   - deliverable_uid: "<uuid-v4>"
     format: "<format>"
     target_path: "<project-relative-path>"
-    required: "<true-or-false>"
+    required: true   # 布尔值（不带引号）；运行时要求 bool，写 "true" 字符串会被拒绝
     acceptance_criteria:
       - "<deterministic-criterion>"
     validators:
@@ -101,7 +101,7 @@ modules:
             acceptance_criteria: []
 framework_adapters:
   - adapter_id: "<codex|claude-code|cline-sdk|cline-ide|roo-code>"
-    required: "<true-or-false>"
+    required: true   # 布尔值（不带引号）；运行时要求 bool，写 "true" 字符串会被拒绝
     required_capabilities:
       - "<formal-capability-key>"
 unresolved_non_blocking_items: []
