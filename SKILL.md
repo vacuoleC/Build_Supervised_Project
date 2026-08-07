@@ -11,7 +11,7 @@ Generate exactly one Controller Skill at `skills/<project-slug>-controller/SKILL
 
 ## Preflight
 
-Resolve this Skill directory from the loaded Skill path, then run `scripts/preflight.py`. If the `supervised-project` runtime is missing or incompatible, report the exact installation command and request approval before installing it. Do not replace the runtime with inline or temporary generator code. When installing the Skill into a host project (e.g. copying into `VM/.claude/skills/`), strip any `.git` directory from the copy — an embedded repository turns the Skill into a gitlink (submodule reference) on commit and its contents are lost on clone.
+Resolve this Skill directory from the loaded Skill path, then run `scripts/preflight.py`. If the `supervised-project` runtime is missing or incompatible, report the exact installation command and request approval before installing it. Do not replace the runtime with inline or temporary generator code.
 
 Start an isolated candidate with `scripts/start_candidate.py --project <root>`. Preserve the returned candidate path for every later call. Candidate work must stay under `.supervised-candidates/` or the runtime-selected external fallback; do not write governance files into the project before materialization approval.
 
@@ -43,7 +43,7 @@ After each round, write a structured evidence batch based on `assets/interview-e
 supervised candidate record --candidate <candidate-path> --evidence <evidence.yaml> --format json
 ```
 
-Use stable decision IDs. Include each decision's revision, status, superseded ID when applicable, source, and subject hash. Store credential references only; never store secret values. Verify every declared credential reference exists and stays inside the approved paths (existence check only, never read contents); flag any reference outside the approved scope before freezing.
+Use stable decision IDs. Include each decision's revision, status, superseded ID when applicable, source, and subject hash. Store credential references only; never store secret values.
 
 ## Build the frozen design
 
@@ -58,6 +58,22 @@ Use `assets/frozen-design.yaml.tmpl` as a structural starting point, not as an a
 - selected logical adapters and each adapter's required capability vector.
 
 Keep the adapter model precise: Codex, Claude Code, Cline, and Roo are four host families; `codex`, `claude-code`, `cline-sdk`, `cline-ide`, and `roo-code` are five logical adapters. Treat Cline SDK and Cline IDE separately. Do not add a Cline-owned execution loop in v0.1. Do not enable Roo custom tools by default. Assurance labels are descriptive; the formal capability report decides local compatibility.
+
+The `required_capabilities` vector of every adapter must contain only the nine formal capability keys. Map what the user asks for to these keys; never write natural-language descriptions (e.g. `file-read/write`, `command-execution`) into the vector:
+
+| Formal capability key | What it covers (how to map user language) |
+|---|---|
+| `project_discovery` | Skill/hook discovery; the host finding this project or skill on disk |
+| `startup_context` | Session-start context injection (project state loaded at session start) |
+| `stop_interception` | Intercepting/observing stop or shutdown of a run |
+| `auto_continue` | Host-side automatic continuation of a run |
+| `pre_compact_checkpoint` | Checkpoint before context compaction (progress persistence before compact) |
+| `post_compact_recovery` | Recovery of project state after a compaction (progress persistence across compacts) |
+| `tool_pre_guard` | Guarding/blocking a tool call before it runs |
+| `tool_post_observe` | Observing a tool call's result after it runs |
+| `session_end_observe` | Observing session end and writing final state |
+
+Natural language like "file read/write", "run commands", or "network access" describes host abilities, not managed capabilities, and must not be put in `required_capabilities`; they belong in the environment's permission boundaries instead. When the user describes a need, pick the closest formal key(s) and record the mapping in the evidence so the user can confirm it.
 
 Freeze only when all eight conditions hold:
 
@@ -102,9 +118,9 @@ Do not describe installed files as active. Installation ends at `installed_inact
 
 ## Materialize only after approval
 
-Translate the user's explicit candidate approval into a schema-valid record based on `assets/candidate-approval.yaml.tmpl`; do not add fields outside the approval schema. Bind `subject_uid` to the candidate ID, bind the project UID directly, and bind both `subject_hash` and `scope.candidate_manifest_hash` to the exact candidate manifest hash. Before asking for approval, show that this manifest hash transitively binds the displayed candidate revision, target root, and planned-operations hash. Preserve the user directive as evidence; do not invent approval. Note that `evidence_refs` in the approval record are post-write references to artifacts the materialization transaction will create — do not pre-create those files, or the plan check will fail with `candidate_plan_changed`.
+Translate the user's explicit candidate approval into a schema-valid record based on `assets/candidate-approval.yaml.tmpl`; do not add fields outside the approval schema. Bind `subject_uid` to the candidate ID, bind the project UID directly, and bind both `subject_hash` and `scope.candidate_manifest_hash` to the exact candidate manifest hash. Before asking for approval, show that this manifest hash transitively binds the displayed candidate revision, target root, and planned-operations hash. Preserve the user directive as evidence; do not invent approval.
 
-Run `scripts/materialize_candidate.py` with the approved record and a UUIDv4 workspace instance ID. Git initialization is required by the runtime; present it as a mandatory step and obtain explicit approval for `--approve-git-init` (the user decides whether the project becomes a repository, not whether initialization happens). Materialization must use exact staging and the runtime transaction/WAL path. If recovery is needed after a partial materialization, reuse the original `--workspace-instance-id`; use `--force-recover` only after explicit user approval, as it repairs runtime-owned artifact bytes from the bound transaction.
+Run `scripts/materialize_candidate.py` with the approved record and a UUIDv4 workspace instance ID. Approve Git initialization only when the user explicitly included it. Materialization must use exact staging and the runtime transaction/WAL path.
 
 If materialization succeeds, report `generated-awaiting-local-installation` unless adapters were separately approved and installed. If it fails, keep generated evidence and follow the reported recovery command; do not delete or hand-repair monitor, ledger, WAL, or managed files.
 

@@ -12,7 +12,7 @@
 
 A **meta-skill (project factory)** that turns any long-running automation, research, content, or software project into a governed, resumable project — by interviewing you, freezing an approved design, and generating exactly **one** project-specific Controller Skill. It never executes the project's business work itself.
 
-**Version:** 0.1.2-dev · **License:** MIT
+**Version:** 0.1.6-dev · **License:** MIT
 
 #### What it does
 
@@ -97,7 +97,7 @@ Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin va
 
 #### Security
 
-An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed in 0.1.1/0.1.2. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
+An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed in 0.1.1/0.1.2, and the runtime source now lives in the supervised-project repository (0.1.6, see below). See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
 
 #### License
 
@@ -113,7 +113,7 @@ MIT
 
 一个**元技能（项目工厂）**：通过引导式访谈、设计冻结和批准机制，把任何一个长期运行的自动化 / 研究 / 内容 / 软件项目，转化为一个有治理、可恢复的受监管项目——每个项目只生成**一个**项目控制器 Skill。本技能自身从不执行项目的业务工作。
 
-**版本：** 0.1.2-dev · **许可证：** MIT
+**版本：** 0.1.6-dev · **许可证：** MIT
 
 #### 它能帮你做什么
 
@@ -198,7 +198,7 @@ skill/build-supervised-project/
 
 #### 安全
 
-0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1/0.1.2 全部修复。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
+0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1/0.1.2 全部修复；运行时源码现已纳入 supervised-project 仓库（0.1.6，见下文）。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
 
 #### 许可证
 
