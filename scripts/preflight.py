@@ -8,7 +8,26 @@ import shutil
 import subprocess
 from pathlib import Path
 
-SUPPORTED_RUNTIME_LINE = (0, 1)
+MINIMUM_RUNTIME_VERSION = (0, 1, 6)
+
+
+def _version_tuple(value: str) -> tuple[int, ...] | None:
+    """Parse a dotted version into ints; None when not parseable."""
+    try:
+        parts = tuple(int(item) for item in value.split("."))
+    except (TypeError, ValueError):
+        return None
+    return parts if parts and all(part >= 0 for part in parts) else None
+
+
+def _runtime_compatible(version: str) -> bool:
+    """Accept 0.1.x >= 0.1.6 and reject older vulnerable lines."""
+    parsed = _version_tuple(version)
+    if parsed is None:
+        return False
+    if parsed[:2] != (0, 1):
+        return False
+    return parsed >= MINIMUM_RUNTIME_VERSION
 
 
 def _runtime_roots() -> list[Path]:
@@ -62,8 +81,8 @@ def _recovery_commands() -> list[str]:
             f'uv tool install --force "{wheel}"',
         ]
     return [
-        'pipx install --force "supervised-project>=0.1,<0.2"',
-        'uv tool install --force "supervised-project>=0.1,<0.2"',
+        'pipx install --force "supervised-project>=0.1.6,<0.2"',
+        'uv tool install --force "supervised-project>=0.1.6,<0.2"',
     ]
 
 
@@ -75,7 +94,7 @@ def _failure(error_code: str, message: str) -> int:
                 "error_code": error_code,
                 "message": message,
                 "required_distribution": "supervised-project",
-                "required_runtime_line": "0.1.x",
+                "required_runtime_line": ">=0.1.6,<0.2",
                 "recovery_commands": _recovery_commands(),
                 "approval_required_before_install": True,
             },
@@ -107,13 +126,14 @@ def main() -> int:
         )
         runtime_version = version_result.stdout.strip()
         version_returncode = version_result.returncode
-        runtime_line = tuple(int(item) for item in runtime_version.split(".")[:2])
-    except (OSError, subprocess.SubprocessError, TypeError, ValueError):
-        runtime_line = ()
-    if version_returncode != 0 or runtime_line != SUPPORTED_RUNTIME_LINE:
+    except (OSError, subprocess.SubprocessError):
+        runtime_version = ""
+        version_returncode = 1
+    if version_returncode != 0 or not _runtime_compatible(runtime_version):
         return _failure(
             "runtime_incompatible",
-            f"Runtime {runtime_version!r} is outside the supported 0.1.x line.",
+            f"Runtime {runtime_version!r} is outside the supported line "
+            ">=0.1.6,<0.2 (older 0.1.x releases carry known vulnerabilities).",
         )
     try:
         resource_result = subprocess.run(
