@@ -17,13 +17,15 @@ inputs:
     license: "<license-or-terms>"
     version: "<version>"
     sha256: "<lowercase-sha256-or-runtime-verification>"
-    read_only: "<true-or-false>"
+    # 布尔字面量：true / false（不带引号）
+    read_only: true
     sensitivity: "<public|internal|restricted|confidential>"
 deliverables:
   - deliverable_uid: "<uuid-v4>"
     format: "<format>"
     target_path: "<project-relative-path>"
-    required: "<true-or-false>"
+    # 布尔字面量：true / false（不带引号）
+    required: true
     acceptance_criteria:
       - "<deterministic-criterion>"
     validators:
@@ -101,7 +103,8 @@ modules:
             acceptance_criteria: []
 framework_adapters:
   - adapter_id: "<codex|claude-code|cline-sdk|cline-ide|roo-code>"
-    required: "<true-or-false>"
+    # 布尔字面量：true / false（不带引号）
+    required: true
     # 仅使用 9 项正式能力键（见 SKILL.md 表格），不要写自然语言描述：
     # project_discovery / startup_context / stop_interception / auto_continue /
     # pre_compact_checkpoint / post_compact_recovery / tool_pre_guard /

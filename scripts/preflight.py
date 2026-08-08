@@ -38,9 +38,11 @@ def _venv_hint(executable: Path) -> str | None:
         resolved = executable.resolve()
     except OSError:
         return None
-    if resolved.parent == resolved.parents[0]:
-        return None
-    if "pipx" in resolved.parts or "uv" in resolved.parts:
+    parts = [p.lower() for p in resolved.parts]
+    # pipx/uv shims live under .local/bin or a pipx/uv-managed bin dir; on
+    # Windows the shim is a real exe (not a symlink), so resolve() does not
+    # reach the venv. Match the managed-bin layouts directly.
+    if any(marker in parts for marker in ("pipx", "uv", ".local")):
         return (
             f"Runtime lives at {resolved} but may not be on PATH; "
             "run 'pipx ensurepath' or export the bin directory once."
