@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import argparse
-import shutil
+import json
 import subprocess
 import sys
+
+from _runtime import resolve_runtime
 from pathlib import Path
 
 
@@ -19,9 +21,9 @@ def _parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = _parser().parse_args()
-    executable = shutil.which("supervised")
+    executable, error_code = resolve_runtime()
     if executable is None:
-        print('{"status":"error","error_code":"runtime_missing"}')
+        print(f'{{"status":"error","error_code":"{error_code}"}}')
         return 1
     template = Path(__file__).resolve().parents[1] / "assets" / "controller-SKILL.md.tmpl"
     try:
@@ -43,23 +45,26 @@ def main() -> int:
             timeout=120,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        # VUL-10 fix: a timed-out generator may leave partial candidate state;
-        # mark it explicitly so a later run does not build on dirty state.
-        try:
-            import json as _json
-            import shutil as _shutil
-            _shutil.which("supervised")
-        except Exception:
-            pass
+        # I-04: a timed-out or crashed generate may leave partially written
+        # generated/ files. Report a machine-readable dirty marker plus an
+        # idempotent cleanup command instead of silently returning.
         print(
-            _json.dumps(
+            json.dumps(
                 {
                     "status": "error",
-                    "error_code": "generator_timeout",
-                    "message": f"runtime invocation failed or timed out: {exc}",
-                    "cleanup_hint": "Candidate state may be partial; run show_candidate to inspect before retrying.",
+                    "error_code": "candidate_generation_incomplete",
+                    "message": f"runtime invocation failed: {exc}",
+                    "candidate_dirty": True,
+                    "cleanup_command": (
+                        f"supervised candidate show --candidate {args.candidate} --format json"
+                    ),
+                    "retry_advice": (
+                        "Re-run this validator; a fresh generate overwrites the "
+                        "generated/ tree only when hashes match, otherwise report drift."
+                    ),
                 }
-            )
+            ),
+            file=sys.stderr,
         )
         return 1
     if generated.returncode != 0:
