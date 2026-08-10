@@ -132,7 +132,7 @@
 
 | 编号 | 当前状态 | 修复版本 | 提交 | 回归测试 | 验证方式 |
 |---|---|---|---|---|---|
-| VUL-01 | ✅ 已修复（字节绑定 + 防篡改） | 0.1.1（回填至 0.1.4） | SP `3d11b6a` | `test_materialization_approval_checks_and_git_recovery` | 单测 + 0.1.7 模拟实战（改时间戳 → `materialization_approval_tampered` 被拒） |
+| VUL-01 | ✅ 已修复（字节绑定 + 防篡改）；密码学签名深度防御经评估有意不采用，由审批流程控制覆盖 | 0.1.1（回填至 0.1.4） | SP `3d11b6a` | `test_materialization_approval_checks_and_git_recovery` | 单测 + 0.1.7 模拟实战（改时间戳 → `materialization_approval_tampered` 被拒） |
 | VUL-02 | ✅ 已修复（规范化 subject_hash） | 0.1.1 | SP `3d11b6a` | `test_decision_hash_binds_answer_content_b03`（0.1.7 强化：绑定答案内容） | 单测 + 0.1.7 模拟（31 决策哈希全过） |
 | VUL-03 | ✅ 已修复（300s 容差 + 逃生口） | 0.1.1 | SP `3d11b6a` | 既有时钟容差测试 | 0.1.7 模拟实战（未来时间 → `approval_not_yet_valid` → 等窗重试成功） |
 | VUL-04 | ✅ 已修复（陈旧锁自清理） | 0.1.1 | SP `3d11b6a` | 既有锁测试 | 单测 |
@@ -147,6 +147,13 @@
 **0.1.7 新增修复（Codex 独立审查发现，B-01~B-05 + CLI）**：见 SP `18a6136` / BSP `b9e0411`，回归测试 `test_minimal_design_rejected_by_formal_schema_b02`、`test_decision_hash_binds_answer_content_b03`、`test_qa_requires_substantive_answer_b04`、`test_probe_rejects_unknown_version_without_evidence_b05`、`test_open_requires_absolute_path_cli_fix`。验证：226 单测 + 0.1.7 多代理模拟 + 攻击者专项（攻击日志 `attack-log-017.jsonl`）。
 
 **0.1.8 新增（P5/P6）**：probe 报告时间戳轮转 + 审计追加（`test_probe_keeps_timestamped_history_p5`）；物化返回 `runtime_written_paths`（P6 断言并入物化测试）。
+
+**0.1.10 新增（R-01~R-05，Codex 复审批报告，2026-08-10）**：SP `9219e95`，全量 232 测试通过：
+- **R-01**：preflight 版本范围统一为 `>=0.1.10,<0.2`（`MINIMUM_RUNTIME_VERSION`），且 wrapper 共享解析 `_runtime.py` 在 preflight 不可用时 fail-closed（`runtime_preflight_failed`），不再回退 PATH 查找未验证可执行文件。
+- **R-02**：`frozen-design.schema.json` 语义约束——`inputs`/`deliverables`/`environments`/`framework_adapters`/`events`/`first_wave_subtasks` 至少 1 项（防空壳设计），`root_goal`、`network_permissions` 文本字段拒绝空串，`budgets` 拒绝空值，`unresolved_non_blocking_items` 必须引用 `decision_ref`。回归：`test_minimal_design_rejected_by_formal_schema_b02` 扩展。
+- **R-03**：决策与 Q&A 绑定——`record` 时决策须引用真实 `question_id` 且带 `answer_hash`（RFC 8785 canonical 字节计算，Unicode 安全），杜绝"答案内容与决策脱节"。回归：`test_decision_hash_binds_answer_content_b03` 扩展 + 新增绑定测试。
+- **R-04**：probe evidence 真实性——`_evidence_is_verifiable` 校验 evidence_refs 指向真实文件（非符号链接、mtime ≥ 安装时间）；receipts（宿主产出）豁免。伪造 URI 的 `active_verified` 被拒。回归：`test_probe_rejects_unknown_version_without_evidence_b05` 扩展。
+- **R-05**：Windows 长路径预算——`start()` 最坏情况路径 > 240 字符时自动改到系统外部候选目录，物化可用性不再受 Windows MAX_PATH 限制。回归：新增长路径测试。
 
 ## 二点六、0.1.2 修复（2026-08-07，基于 3.1 本机模拟报告）
 
@@ -177,23 +184,35 @@
 
 > 0.1.6 运行时 wheel 从源码构建（无 pyc，可复现）；BSP 版本与运行时统一为 0.1.6。
 
+## 二点九、0.1.10 修复（2026-08-10，Codex 复审批 R-01~R-05）
+
+| 项 | 内容 | 文件 | 验证 |
+|---|---|---|---|
+| R-01 | preflight 版本范围统一 `>=0.1.10,<0.2`（`MINIMUM_RUNTIME_VERSION` 提升）；wrapper 共享解析 `_runtime.py` 在 preflight 不可用时 fail-closed（`runtime_preflight_failed`），不再回退 PATH 查找未验证可执行文件 | `scripts/preflight.py` + `scripts/_runtime.py` | ✅ 全量 232 测试通过；preflight 缺运行时时返回 `runtime_missing` / 旧版本返回 `runtime_incompatible` |
+| R-02 | 冻结设计语义 schema：`inputs`/`deliverables`/`environments`/`framework_adapters`/`events`/`first_wave_subtasks` 至少 1 项（防空壳设计）；`root_goal`、`network_permissions` 文本字段拒绝空串；`budgets` 拒绝空值；`unresolved_non_blocking_items` 必须引用 `decision_ref` | `resources/schemas/frozen-design.schema.json` | ✅ `test_minimal_design_rejected_by_formal_schema_b02` 扩展 |
+| R-03 | 决策与 Q&A 绑定：`record` 时决策须引用真实 `question_id` 且带 `answer_hash`（RFC 8785 canonical 字节计算，Unicode 安全），杜绝"答案内容与决策脱节" | 运行时 `candidate/core.py` | ✅ `test_decision_hash_binds_answer_content_b03` 扩展 + 新增绑定回归 |
+| R-04 | probe evidence 真实性：`_evidence_is_verifiable` 校验 evidence_refs 指向真实文件（非符号链接、mtime ≥ 安装时间）；receipts（宿主产出）豁免 | 适配器 `adapters/probe.py` | ✅ `test_probe_rejects_unknown_version_without_evidence_b05` 扩展；伪造 URI 被拒 |
+| R-05 | Windows 长路径预算：`start()` 最坏情况路径 > 240 字符自动改到系统外部候选目录，不再受 MAX_PATH 限制 | 运行时 `candidate/core.py` | ✅ 新增长路径回归测试 |
+
+> 0.1.10 运行时 wheel 从源码构建（无 pyc，可复现）；BSP 版本与运行时统一为 0.1.10。
+
 ## 三、优先修复建议（按 2026-08-10 状态更新）
 
 **第一批（高 · 治理完整性）**
-1. ✅ **VUL-01 + VUL-02**：已修复（字节绑定 + canonical subject_hash），0.1.7 强化（B-03 绑定答案内容）。**剩余开放：批准记录仍无密码学签名（H1）——Ed25519 方案待决策**。
+1. ✅ **VUL-01 + VUL-02**：已修复（字节绑定 + canonical subject_hash），0.1.7 强化（B-03 绑定答案内容）。批准记录的密码学签名（Ed25519）经评估后**有意不采用**：当前威胁模型由审批流程控制覆盖（显式哈希批准、用户在场、状态机前置门），记为设计决策而非待办。
 2. ✅ **VUL-03**：已修复（300s 容差 + --force-recover），0.1.7 实战验证。
 
 **第二批（中 · 可用性与流程）**
 3. ✅ **VUL-04**：已修复（陈旧锁自清理）。
 4. ✅ **VUL-05**：已修复（生命周期 + 0.1.5 追加式防清空 + 0.1.7 B-04 实质答案）。
-5. ⚠️ **VUL-06**：部分（runtime_path 已报告；可执行文件漂移——预检后固定路径传后续命令——未实现，待办）。
+5. ✅ **VUL-06**：已修复（0.1.9 预检后固定运行时路径，wrapper 共享 _runtime.resolve_runtime）。
 6. ✅ **VUL-07**：已修复（evidence 副本 + 0.1.8 P6 运行时写入面）。
-7. ⚠️ **VUL-08**：部分（Git 强制声明在，但契约语义未统一——I-03 待办）。
+7. ✅ **VUL-08**：已修复（0.1.9 SKILL.md Git 硬前置契约与运行时门统一）。
 
 **第三批（低 · 健壮性）**
-8. ✅ VUL-09 / VUL-11 已修复；⚠️ VUL-10 部分（超时隔离——I-04 待办）。
+8. ✅ VUL-09 / VUL-11 已修复；✅ VUL-10 已修复（0.1.9 超时 dirty 标记 + 幂等清理建议）。
 
-**待办（当前开放项）**：H1（批准签名，需决策）、I-03（Git 契约统一）、I-04（超时事务隔离）、VUL-06 漂移修复、I-06（来源证明：BSP 文档已补发布源声明）。
+**已关闭项**：H1（批准签名）——经评估有意不采用，由审批流程控制覆盖（见第一批第 1 条）。0.1.9 已交付 I-03/I-04/VUL-06/VUL-10/I-06 全部收尾。0.1.10（R-01~R-05，Codex 复审批）已交付：版本范围统一 + fail-closed 解析、冻结设计语义 schema（防空壳）、决策 Q&A 绑定、evidence 真实性校验、Windows 长路径 fallback（见二点九）。
 
 ---
 

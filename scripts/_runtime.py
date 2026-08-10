@@ -35,7 +35,9 @@ def resolve_runtime() -> tuple[str | None, str | None]:
             timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
-        result = None
+        # R-01: preflight unavailable (timeout, crash) must fail closed; a
+        # fresh PATH lookup could pick up an unverified executable.
+        return None, "runtime_preflight_failed"
     if result is not None and result.returncode == 0:
         try:
             payload = json.loads(result.stdout)
