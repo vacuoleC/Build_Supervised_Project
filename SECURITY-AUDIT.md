@@ -126,23 +126,27 @@
 
 ---
 
-## 二点五、修复状态（dev 分支 · 0.1.1）
+## 二点五、修复状态总表（按当前代码逐项核实，2026-08-10）
 
-| 编号 | 状态 | 修复位置 |
-|---|---|---|
-| VUL-01 | ✅ 已修复 | `materialize.py`：物化事务绑定 approval 字节哈希，恢复时校验防篡改 |
-| VUL-02 | ✅ 已修复 | `core.py`：decision subject_hash 强制绑定规范主题哈希，不匹配即拒绝 |
-| VUL-03 | ✅ 已修复 | `approvals.py`（300s 时钟容差）+ `materialize.py`/`cli.py`（`--force-recover` 逃生口） |
-| VUL-04 | ✅ 已修复 | `manager.py`：零字节陈旧锁 60s 后自动清理 |
-| VUL-05 | ✅ 已修复 | `core.py`：pending 问题生命周期（blocking 须有 Q&A 证据，freeze 校验 resolved） |
-| VUL-06 | ✅ 已修复 | `preflight.py`：输出 `runtime_path`，记录实际使用的运行时 |
-| VUL-07 | ✅ 已修复 | `materialize.py`：物化写 `artifacts/evidence/` 版本控制副本 |
-| VUL-08 | ✅ 已修复 | `SKILL.md`：Git 初始化为强制步骤，`--force-recover` 需显式批准 |
-| VUL-09 | ✅ 已修复 | `preflight.py`：多布局 wheel 探测 |
-| VUL-10 | ✅ 已修复 | `validate_candidate.py`：超时输出明确 error + cleanup hint |
-| VUL-11 | ✅ 已修复 | `SKILL.md`：凭据引用存在性检查步骤 |
+> 每项关联：修复版本、源码提交（SP = supervised-project，BSP = Build_Supervised_Project）、回归测试、验证方式。不再使用笼统的"全部修复"表述。
 
-> 修复验证：0.1.1 运行时全流程冒烟测试通过——错误 subject_hash 被拒、未答 blocking 问题被拒、正确哈希记录与 freeze 正常。
+| 编号 | 当前状态 | 修复版本 | 提交 | 回归测试 | 验证方式 |
+|---|---|---|---|---|---|
+| VUL-01 | ✅ 已修复（字节绑定 + 防篡改） | 0.1.1（回填至 0.1.4） | SP `3d11b6a` | `test_materialization_approval_checks_and_git_recovery` | 单测 + 0.1.7 模拟实战（改时间戳 → `materialization_approval_tampered` 被拒） |
+| VUL-02 | ✅ 已修复（规范化 subject_hash） | 0.1.1 | SP `3d11b6a` | `test_decision_hash_binds_answer_content_b03`（0.1.7 强化：绑定答案内容） | 单测 + 0.1.7 模拟（31 决策哈希全过） |
+| VUL-03 | ✅ 已修复（300s 容差 + 逃生口） | 0.1.1 | SP `3d11b6a` | 既有时钟容差测试 | 0.1.7 模拟实战（未来时间 → `approval_not_yet_valid` → 等窗重试成功） |
+| VUL-04 | ✅ 已修复（陈旧锁自清理） | 0.1.1 | SP `3d11b6a` | 既有锁测试 | 单测 |
+| VUL-05 | ✅ 已修复（生命周期）→ 0.1.5 强化（追加式防清空） | 0.1.1 / 0.1.5 | SP `3d11b6a` / `6a831aa` | `test_pending_questions_are_append_only_*`、`test_qa_requires_substantive_answer_b04` | 单测 + 攻击者测试（清空/空壳均被拒） |
+| VUL-06 | ✅ 已修复（runtime_path 报告） | 0.1.1 | SP `3d11b6a` | preflight 相关测试 | 单测 + 模拟 preflight |
+| VUL-07 | ✅ 已修复（evidence 副本）→ 0.1.8 强化（P6 runtime_written_paths） | 0.1.1 / 0.1.8 | SP `3d11b6a` / 0.1.8 | `test_materialization_approval_checks_and_git_recovery`（P6 断言） | 单测 + 模拟物化清单核对 |
+| VUL-08 | ⚠️ 部分修复（SKILL.md 声明 Git 强制，但"非 Git 物化"路径语义未统一——见 I-03 待办） | 0.1.1 | SP `3d11b6a` | 无专项 | 待 I-03 统一契约 |
+| VUL-09 | ✅ 已修复（多布局 wheel 探测） | 0.1.1 | SP `3d11b6a` | preflight 相关测试 | 单测 |
+| VUL-10 | ⚠️ 部分修复（超时输出 error + cleanup hint；事务隔离/脏状态未实现——见 I-04 待办） | 0.1.1 | SP `3d11b6a` | 无专项 | 待 I-04 |
+| VUL-11 | ✅ 已修复（SKILL.md 凭据引用步骤） | 0.1.1 | SP `3d11b6a` | 无专项 | 文档 + 模拟访谈 |
+
+**0.1.7 新增修复（Codex 独立审查发现，B-01~B-05 + CLI）**：见 SP `18a6136` / BSP `b9e0411`，回归测试 `test_minimal_design_rejected_by_formal_schema_b02`、`test_decision_hash_binds_answer_content_b03`、`test_qa_requires_substantive_answer_b04`、`test_probe_rejects_unknown_version_without_evidence_b05`、`test_open_requires_absolute_path_cli_fix`。验证：226 单测 + 0.1.7 多代理模拟 + 攻击者专项（攻击日志 `attack-log-017.jsonl`）。
+
+**0.1.8 新增（P5/P6）**：probe 报告时间戳轮转 + 审计追加（`test_probe_keeps_timestamped_history_p5`）；物化返回 `runtime_written_paths`（P6 断言并入物化测试）。
 
 ## 二点六、0.1.2 修复（2026-08-07，基于 3.1 本机模拟报告）
 
@@ -173,21 +177,23 @@
 
 > 0.1.6 运行时 wheel 从源码构建（无 pyc，可复现）；BSP 版本与运行时统一为 0.1.6。
 
-## 三、优先修复建议
+## 三、优先修复建议（按 2026-08-10 状态更新）
 
 **第一批（高 · 治理完整性）**
-1. **VUL-01 + VUL-02 合并修复**：批准记录与决策引入规范哈希绑定 + 签名；运行时对已写入批准记录做不可变校验。这是"批准即哈希"理念的补全——当前哈希只防"无意的改动"，不防"有意的伪造"。
-2. **VUL-03**：恢复校验区分自身残留与用户改动；批准时间校验加容差；提供显式恢复/强制命令。
+1. ✅ **VUL-01 + VUL-02**：已修复（字节绑定 + canonical subject_hash），0.1.7 强化（B-03 绑定答案内容）。**剩余开放：批准记录仍无密码学签名（H1）——Ed25519 方案待决策**。
+2. ✅ **VUL-03**：已修复（300s 容差 + --force-recover），0.1.7 实战验证。
 
 **第二批（中 · 可用性与流程）**
-3. **VUL-04**：锁文件幂等持有 + 陈旧锁自动清理。
-4. **VUL-05**：pending 问题引入 open/resolved 生命周期。
-5. **VUL-06**：脚本固定运行时路径或加哈希校验。
-6. **VUL-07**：关键证据副本进入版本控制或提供导出命令。
-7. **VUL-08**：SKILL.md 与运行时行为对齐（支持无 Git 物化，或明确 Git 为强制）。
+3. ✅ **VUL-04**：已修复（陈旧锁自清理）。
+4. ✅ **VUL-05**：已修复（生命周期 + 0.1.5 追加式防清空 + 0.1.7 B-04 实质答案）。
+5. ⚠️ **VUL-06**：部分（runtime_path 已报告；可执行文件漂移——预检后固定路径传后续命令——未实现，待办）。
+6. ✅ **VUL-07**：已修复（evidence 副本 + 0.1.8 P6 运行时写入面）。
+7. ⚠️ **VUL-08**：部分（Git 强制声明在，但契约语义未统一——I-03 待办）。
 
 **第三批（低 · 健壮性）**
-8. VUL-09 / VUL-10 / VUL-11 按需修复。
+8. ✅ VUL-09 / VUL-11 已修复；⚠️ VUL-10 部分（超时隔离——I-04 待办）。
+
+**待办（当前开放项）**：H1（批准签名，需决策）、I-03（Git 契约统一）、I-04（超时事务隔离）、VUL-06 漂移修复、I-06（来源证明：BSP 文档已补发布源声明）。
 
 ---
 

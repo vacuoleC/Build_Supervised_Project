@@ -12,7 +12,7 @@
 
 A **meta-skill (project factory)** that turns any long-running automation, research, content, or software project into a governed, resumable project — by interviewing you, freezing an approved design, and generating exactly **one** project-specific Controller Skill. It never executes the project's business work itself.
 
-**Version:** 0.1.6-dev · **License:** MIT
+**Version:** 0.1.8-dev · **License:** MIT
 
 #### What it does
 
@@ -47,7 +47,7 @@ Before you start:
 
 #### Requirements
 
-- Python 3.x with `pipx` or `uv`
+- Python >= 3.10 with `pipx` or `uv`
 - The `supervised-project` runtime (0.1.x line)
 
 ```bash
@@ -93,11 +93,11 @@ skill/build-supervised-project/
 
 #### Compatibility
 
-Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin variant (`plugin/`) adds Codex plugin metadata (`.codex-plugin/plugin.json`) for marketplace-style installation.
+Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin variant lives in the separate `Build_Supervised_Project_Plugin` repository and adds Codex plugin metadata (`.codex-plugin/plugin.json`) for marketplace-style installation; this repository is the canonical skill source.
 
 #### Security
 
-An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed in 0.1.1/0.1.2, and the runtime source now lives in the supervised-project repository (0.1.6, see below). See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
+An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed across 0.1.1-0.1.7, with per-fix commits, versions, and regression tests recorded in `SECURITY-AUDIT.md`. This repository (Build_Supervised_Project) is the single distribution source for the skill and its bundled runtime wheel. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
 
 #### License
 
@@ -113,7 +113,7 @@ MIT
 
 一个**元技能（项目工厂）**：通过引导式访谈、设计冻结和批准机制，把任何一个长期运行的自动化 / 研究 / 内容 / 软件项目，转化为一个有治理、可恢复的受监管项目——每个项目只生成**一个**项目控制器 Skill。本技能自身从不执行项目的业务工作。
 
-**版本：** 0.1.6-dev · **许可证：** MIT
+**版本：** 0.1.8-dev · **许可证：** MIT
 
 #### 它能帮你做什么
 
@@ -148,7 +148,7 @@ MIT
 
 #### 环境要求
 
-- Python 3.x，配 `pipx` 或 `uv`
+- Python >= 3.10，配 `pipx` 或 `uv`
 - `supervised-project` 运行时（0.1.x）
 
 ```bash
@@ -194,11 +194,11 @@ skill/build-supervised-project/
 
 #### 兼容性
 
-在 Claude Code、Codex、Cline、Roo Code 里都能当普通技能用。插件版（`plugin/`）额外带 Codex 插件元数据（`.codex-plugin/plugin.json`），支持按插件市场的方式安装。
+在 Claude Code、Codex、Cline、Roo Code 里都能当普通技能用。插件版位于独立仓库 `Build_Supervised_Project_Plugin`，额外带 Codex 插件元数据（`.codex-plugin/plugin.json`），支持按插件市场的方式安装；本仓库是技能规范源。
 
 #### 安全
 
-0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1/0.1.2 全部修复；运行时源码现已纳入 supervised-project 仓库（0.1.6，见下文）。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
+0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1~0.1.7 逐项修复，每项修复关联提交、版本与回归测试（见 `SECURITY-AUDIT.md`）。本仓库（Build_Supervised_Project）是 skill 与其捆绑运行时 wheel 的唯一发布源。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
 
 #### 许可证
 
