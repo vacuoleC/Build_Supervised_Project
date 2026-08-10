@@ -43,7 +43,7 @@ After each round, write a structured evidence batch based on `assets/interview-e
 supervised candidate record --candidate <candidate-path> --evidence <evidence.yaml> --format json
 ```
 
-Use stable decision IDs. Include each decision's revision, status, superseded ID when applicable, source, and subject hash. Store credential references only; never store secret values.
+Use stable decision IDs. Include each decision's revision, status, superseded ID when applicable, source, subject (the actual approved content or answer), and subject hash. The subject_hash must be computed over the canonical JSON of decision_id/revision/status/source/supersedes/subject — never over metadata alone, so different answers always produce different hashes. Store credential references only; never store secret values.
 
 ## Build the frozen design
 
