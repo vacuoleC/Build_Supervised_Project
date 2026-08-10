@@ -99,6 +99,17 @@ Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin va
 
 An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed across 0.1.1-0.1.7, with per-fix commits, versions, and regression tests recorded in `SECURITY-AUDIT.md`. This repository (Build_Supervised_Project) is the single distribution source for the skill and its bundled runtime wheel. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
 
+#### Release provenance
+
+Each release ships a clean, reproducible runtime wheel under `assets/runtime/` (built with hatchling from the supervised-project source tree; no `__pycache__`, reproducible timestamps).
+
+| Version | Wheel sha256 |
+|---|---|
+| v0.1.8 | `4edf05084eeb868f165e2e7c27bede7afb32a21d3381a6608e03d0c96feb973e` |
+| v0.1.7 | (superseded by v0.1.8) |
+
+Release lines on GitHub: `v0.1.0`, `v0.1.2`, `v0.1.6`, `v0.1.7`, `v0.1.8`. The runtime source is developed in the supervised-project tree; this repository is the single distribution source for the skill and its bundled wheel.
+
 #### License
 
 MIT

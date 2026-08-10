@@ -3,18 +3,19 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
+
+from _runtime import resolve_runtime
 
 
 def main() -> int:
     arguments = ["candidate", "show", *sys.argv[1:]]
     if "--format" not in arguments:
         arguments.extend(("--format", "json"))
-    executable = shutil.which("supervised")
+    executable, error_code = resolve_runtime()
     if executable is None:
-        print('{"status":"error","error_code":"runtime_missing"}')
+        print(f'{{"status":"error","error_code":"{error_code}"}}')
         return 1
     return subprocess.run([executable, *arguments], check=False).returncode
 

@@ -120,7 +120,7 @@ Do not describe installed files as active. Installation ends at `installed_inact
 
 Translate the user's explicit candidate approval into a schema-valid record based on `assets/candidate-approval.yaml.tmpl`; do not add fields outside the approval schema. Bind `subject_uid` to the candidate ID, bind the project UID directly, and bind both `subject_hash` and `scope.candidate_manifest_hash` to the exact candidate manifest hash. Before asking for approval, show that this manifest hash transitively binds the displayed candidate revision, target root, and planned-operations hash. Preserve the user directive as evidence; do not invent approval.
 
-Run `scripts/materialize_candidate.py` with the approved record and a UUIDv4 workspace instance ID. Approve Git initialization only when the user explicitly included it. Materialization must use exact staging and the runtime transaction/WAL path.
+Run `scripts/materialize_candidate.py` with the approved record and a UUIDv4 workspace instance ID. Git is a hard prerequisite of materialization: the runtime initializes a repository when the target root is not already one, and that initialization requires the user's explicit `--approve-git-init` approval — there is no non-Git materialization path. Disclose this in the materialization plan before asking for approval. Materialization must use exact staging and the runtime transaction/WAL path.
 
 If materialization succeeds, report `generated-awaiting-local-installation` unless adapters were separately approved and installed. If it fails, keep generated evidence and follow the reported recovery command; do not delete or hand-repair monitor, ledger, WAL, or managed files.
 
