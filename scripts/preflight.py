@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-MINIMUM_RUNTIME_VERSION = (0, 1, 6)
+MINIMUM_RUNTIME_VERSION = (0, 1, 10)
 
 
 def _version_tuple(value: str) -> tuple[int, ...] | None:
@@ -21,7 +21,7 @@ def _version_tuple(value: str) -> tuple[int, ...] | None:
 
 
 def _runtime_compatible(version: str) -> bool:
-    """Accept 0.1.x >= 0.1.6 and reject older vulnerable lines."""
+    """Accept 0.1.x >= 0.1.10 and reject older vulnerable lines."""
     parsed = _version_tuple(version)
     if parsed is None:
         return False
@@ -81,8 +81,8 @@ def _recovery_commands() -> list[str]:
             f'uv tool install --force "{wheel}"',
         ]
     return [
-        'pipx install --force "supervised-project>=0.1.6,<0.2"',
-        'uv tool install --force "supervised-project>=0.1.6,<0.2"',
+        'pipx install --force "supervised-project>=0.1.10,<0.2"',
+        'uv tool install --force "supervised-project>=0.1.10,<0.2"',
     ]
 
 
@@ -94,7 +94,7 @@ def _failure(error_code: str, message: str) -> int:
                 "error_code": error_code,
                 "message": message,
                 "required_distribution": "supervised-project",
-                "required_runtime_line": ">=0.1.6,<0.2",
+                "required_runtime_line": ">=0.1.10,<0.2",
                 "recovery_commands": _recovery_commands(),
                 "approval_required_before_install": True,
             },
@@ -133,7 +133,7 @@ def main() -> int:
         return _failure(
             "runtime_incompatible",
             f"Runtime {runtime_version!r} is outside the supported line "
-            ">=0.1.6,<0.2 (older 0.1.x releases carry known vulnerabilities).",
+            ">=0.1.10,<0.2 (older 0.1.x releases carry known vulnerabilities).",
         )
     try:
         resource_result = subprocess.run(
