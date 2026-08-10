@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.10 - Unreleased (cowork branch)
+## 0.1.9+cowork - Unreleased (cowork branch)
 
 - Ed25519 approval signatures (H1): unsigned approvals are rejected at
   materialization by default (approval_signature_required) unless
@@ -111,7 +111,7 @@
 - Let packaged Meta Skill releases advertise an included compatible runtime
   wheel while preserving approval before installation and package-index fallback.
 
-## 0.1.10 验证记录（2026-08-10 · cowork 分支 anty-ptm 模拟）
+## 0.1.9+cowork 验证记录（2026-08-10 · cowork 分支 anty-ptm 模拟）
 
 - 全流程通过：访谈 3 轮（25 DEC + 4 ASM + 21 Q&A）→ freeze（7567b657）→ validate 五层 pass（manifest 543d3f2a）→ materialize（git 6453f57）→ install（installed-inactive）→ probe（incompatible fail-closed）
 - **H1 签名实战验证**：用户本地签名 approval（sign_approval.py，ed25519，公钥 40c9be92）→ 物化 --trusted-key 验证通过（未走 --allow-unsigned）；用户核对 subject_hash 三重一致

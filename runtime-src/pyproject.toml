@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "supervised-project"
-version = "0.1.10"
+version = "0.1.9+cowork"
 description = "Deterministic runtime and Meta Skill resources for supervised long-running projects"
 readme = "README.md"
 requires-python = ">=3.10"
