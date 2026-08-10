@@ -196,6 +196,16 @@
 
 > 0.1.10 运行时 wheel 从源码构建（无 pyc，可复现）；BSP 版本与运行时统一为 0.1.10。
 
+## 三点零、0.1.11 修复（2026-08-10，0.1.10 模拟发现 S-01/S-03）
+
+| 项 | 内容 | 文件 | 验证 |
+|---|---|---|---|
+| S-01 | A-DISCOVERY：draft 状态纯文件级注入（interview-state.yaml 注入无 Q&A 的 pending）会被下一轮正常 record 同步吸收存活一周期。运行时无法区分"合法后补 Q&A"与"为注入伪造的 Q&A"，故修复落在执行者纪律层：SKILL.md 要求每次 record 前 `candidate show` 核验状态，发现非自方写入的 pending 必须报错交用户处置，不得静默重放磁盘状态 | `SKILL.md` | ✅ 0.1.10 模拟攻击日志 A-DISCOVERY 复现 + 纪律落地；232 测试通过 |
+| S-03 | 物化哈希时点歧义：generate 输出的 manifest 哈希是 validate 前 revision，validate 推进 revision 后哈希必变。SKILL.md 明确"批准用哈希必须以 validate 后 `candidate show` 为准" | `SKILL.md` | ✅ 0.1.10 模拟教训 v（用户 A 拒绝哈希不一致的物化批准，正面验证） |
+| CHANGELOG | 0.1.8/0.1.9/0.1.10 标记 Released（此前全为 Unreleased，与发布事实不符） | `CHANGELOG.md` | ✅ 版本序列与实际发布对齐 |
+
+> 0.1.11 为文档/纪律层修复（无运行时代码改动）；wheel 从源码构建（无 pyc，可复现）。
+
 ## 三、优先修复建议（按 2026-08-10 状态更新）
 
 **第一批（高 · 治理完整性）**
