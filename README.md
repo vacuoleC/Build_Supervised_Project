@@ -51,7 +51,7 @@ Before you start:
 - The `supervised-project` runtime (0.1.x line)
 
 ```bash
-pipx install --force "supervised-project>=0.1,<0.2"
+pipx install --force "supervised-project>=0.1.10,<0.2"
 ```
 
 The skill ships with a bundled wheel in `assets/runtime/`; `scripts/preflight.py` checks for the runtime and reports the exact install command if it is missing.
@@ -164,7 +164,7 @@ MIT
 - `supervised-project` 运行时（0.1.x）
 
 ```bash
-pipx install --force "supervised-project>=0.1,<0.2"
+pipx install --force "supervised-project>=0.1.10,<0.2"
 ```
 
 技能自带运行时安装包（`assets/runtime/`）；`scripts/preflight.py` 会先检查运行时是否就绪，缺失时直接告诉你安装命令。
