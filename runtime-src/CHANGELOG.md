@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.10 - Unreleased (cowork branch)
+
+- Ed25519 approval signatures (H1): unsigned approvals are rejected at
+  materialization by default (approval_signature_required) unless
+  --allow-unsigned; signed records are verified against the canonical
+  payload and may be pinned to a trusted public key (--trusted-key)
+- New approvals module: canonical payload hashing, sign/verify, keypair
+  generation; scripts/sign_approval.py is the user-side signing tool
+  (private key stays on the user's machine)
+- approval-record.schema.json gains an optional signature block
+- cryptography dependency added
+
 ## 0.1.9 - Unreleased
 
 - VUL-06: wrapper scripts resolve the runtime through a shared
