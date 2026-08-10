@@ -1,0 +1,124 @@
+# QA8 参考回答：共享/本地状态分离、枚举定稿、guard 与审批证据、生成流程
+
+---
+
+## X 组：项目共享状态与机器本地状态
+
+**X1** 同意：monitor 不保存笼统 `workspace_instance_id`，改为可空 `last_writer_workspace_instance_id`；remote job 分开保存 `submitted_by_workspace_instance_id` + `current_monitor_owner_workspace_instance_id`；本机 registry 存当前 clone 的 instance ID；`.logs/lease.json` 存当前 lease owner instance。**generate-only 项目可在无任何 workspace instance 时进入 ready**。
+
+**X2** 同意 installation_status 移出共享 monitor：
+
+| 层 | 保存内容 |
+|---|---|
+| manifest | 声明了哪些 adapter |
+| 本机 registry | 本机装了哪些 adapter + 时间 + hash |
+| CLI/Hook | 计算 `local_installation_status` |
+| monitor | **不保存** installation_status |
+
+ready 默认原因统一为 `awaiting_activation`；`awaiting_hook_installation` 只作本机 effective reason，不再作项目全局 state reason。**此条修订 QA3 D3 与 QA7 M3**。
+
+**X3** 同意完整性与预期值分离：monitor 存 `expected_controller_manifest_hash`；本地 runtime 算 `local_integrity_status`（ok/drifted/unknown）；本地发现核心 drift → 经 runtime 正式转 blocked + ledger 证据；monitor 不长期保存可能在其他 clone 不成立的 `controller_integrity` 快照。
+
+**X4** 同意四层审计：每次 install/uninstall 生成本机审计报告；主写 clone 可追加项目 ledger；非主只读 clone 不获取写 lease，只留本地报告；仅 primary workspace 绑定改变或 adapter 声明改变才必须写项目 ledger；adapter 声明改变仍需 CR。**细化 QA4 #38**。
+
+**X5** 同意修订后 monitor 骨架（23 字段，去 installation/lease/heartbeat/本地 integrity，加 `expected_controller_manifest_hash`）。此骨架为 `monitor.schema.json` 的 required 集。
+
+## E 组：枚举定稿
+
+**E1** 同意：epoch 内 sequence 从 1 开始；唯一定位键 `(project_uid, lifecycle_epoch, sequence)`；新 epoch 首条经 previous_record_hash 连旧 epoch 终结记录；新 epoch 只能在旧 epoch 已有合法 terminal record 后建立。
+
+**E2** 同意基础枚举（按状态分组，8 状态 × 若干 reason）。**澄清一点（防与 X3 表面冲突）**：`blocked/controller_integrity_mismatch` 作为 state_reason_code 仍可进入 monitor——X3 禁的是"长期保存完整性快照字段"，不是"完整性故障时转 blocked 的记录"；两种机制并行不冲突：
+- 常态：monitor 只存 `expected_controller_manifest_hash`，本地算 local_integrity_status；
+- 故障时：本地发现 drift → 经 runtime 正式转 `blocked/controller_integrity_mismatch` + ledger 证据（这是状态转换记录，不是快照）。
+
+**E3** 同意 transition_reason_code 16 个枚举冻结；具体错误进 state_reason_code 或 blockers[].code，避免 transition reason 无限膨胀。
+
+**E4** 同意 event_type 21 类稳定枚举；**Git binding 不单独设事件**，继续通过 commit trailer 派生。
+
+**E5** 同意"event-specific action enum"原则，不建全局大枚举；每 event_type 各自限制 action（project_state_transition / blocker_event / remote_job_event / review_event 等各自枚举）。
+
+**E6** 同意扩展边界：可增 `x-*` state reason / transition reason / event action；不可增自定义 project state、work item base state、event_type；自定义 action 依附已有 event_type；自定义值映射 base code；不得改变 approval/guard/传播规则。
+
+## G 组：guard 与审批证据
+
+**G1** 同意三 guard kind：
+
+| kind | 含义 |
+|---|---|
+| `runtime` | 确定性检查：lease、hash、revision、文件存在性 |
+| `validator` | 版本固定 validator，验证产物返回机器结果 |
+| `attestation` | 专业/语义判断：Controller、专业 Skill 或用户提交带证据声明；runtime 只验证声明存在、来源允许、hash 匹配 |
+
+**G2** 同意四步流程：专业 Skill/Controller 生成分析与 evidence → validator 确定性测试 → 生成 attestation（claim/subject_uid/attestor/evidence_refs/validator_refs）→ 高风险或最终验收仍要求用户 approval；runtime 只验证 attestation + approval，不重做专业推理。
+
+**G3** 同意：`no_safe_alternative` 也是 attestation——Controller 搜索替代 Event/降级路径/已声明 capability → 写 attestation + 证据 → 高风险须用户确认 → runtime 验证后才允许进 failed；**remote monitor 永远不能直接产生该结论**。
+
+**G4** 同意 guard 结果九字段（guard_id / guard_registry_version / kind / result / evaluated_at / evaluator / subject_hash / evidence_refs / details_code）；`indeterminate` 默认按失败关闭。
+
+**G5** 同意 on_failure 三值：`deny`（拒绝本次，状态不变）/ `block`（独立合法事务转 blocked）/ `failsafe`（状态不可信，只建 latch）。三例：approval 无效 → deny；激活时核心 drift → block；monitor hash 无法判定 → failsafe。
+
+**G6** 同意 approval record 字段集（approval_id / project_uid / lifecycle_epoch / policy_type / action / subject_type / subject_uid / subject_hash / scope / issued_by / issued_at / expires_at / max_uses / used_count / reusable / revoked_at / evidence_refs）。默认规则（explicit 单次、user-directive 物化、preauthorized 需 scope+期限+max_uses、cr-bound 需 CR ID + candidate hash）。**补充**：user-directive 物化流程 = 用户指令 → 生成 directive record（存 evidence）→ approval event 引用该 record ID；directive record 本身进 ledger。
+
+**G7** 同意：approval 消耗（used_count）、目标状态转换、ledger event 共享同一 transaction ID，防"审批已消费但转换未完成"或"转换完成仍可重复使用"。
+
+## B 组：Meta Skill 的生成流程
+
+**B1** 同意候选目录带 candidate-id：
+
+```text
+.supervised-candidates/<candidate-id>/
+├── interview-state.yaml
+├── frozen-design.yaml
+├── generated/
+├── candidate-manifest.json
+├── validation-report.json
+└── generation-report.json
+```
+
+首次生成、CR 更新、失败重试互不覆盖。
+
+**B2** 同意：draft 期间只改本地 `.git/info/exclude`（加 `/.supervised-candidates/`）；不改正式 .gitignore；不进入 commit；操作记录在候选日志；成功/取消后可移除 exclude（有其他候选则保留）。**补充语法**：exclude 行用 `/.supervised-candidates/`（锚定仓库根，避免误伤嵌套路径）；若用户不允许改 `.git/info/exclude` → 候选区移项目外临时目录（B2 尾句作为 fallback）。
+
+**B3** 同意 interview-state.yaml 七字段（问题 ID+回答、来源、冻结/未冻结/冲突决策、assumptions、候选 revision、待确认问题、输入文件 hash）；只存候选区。
+
+**B4** 同意：candidate revision 单调递增；frozen/generated/validation 任一变化重算 manifest hash；旧 approval 因 subject hash 不匹配自动失效；纯展示格式变化不进入 manifest 时不使批准失效。
+
+**B5** 同意五分类（absent / unchanged_managed / modified_managed / user_owned / path_type_conflict）与规则（absent 可建、unchanged_managed 可更新、modified_managed 停止+三方 diff、user_owned 默认不覆盖、类型冲突 blocked；未经批准不重命名/删除/覆盖）。
+
+**B6** 同意五层验证（schema → cross-file invariants → static managed hash → runtime simulation 六场景 → framework adapter simulation）；远程付费服务只 mock。
+
+**B7** 同意批准对象七元组（candidate_id / candidate_revision / candidate_manifest_hash / target_project_root / project_uid / planned_file_operations_hash）；任何路径或文件操作变化使批准失效。
+
+**B8** 同意初始化后清理：commit 成功 + manifest 验证通过 → 候选标记 completed；生成报告复制到 `artifacts/generation/`；保留最小 candidate receipt 后删除大文件；删除仅限 manifest 中生成器拥有且 hash 未变的路径；清理失败只警告不改项目状态。
+
+**B9** 同意安装独立事务：展示 dry-run → 批准则 `supervised install` → 不批准则正常退出；安装失败不回滚已生成的 Controller，只留本机安装失败报告；项目保持 ready 可查状态但当前机器 Hook 不自动唤醒。
+
+**B10** 同意六种退出结果（generated-and-installed / generated-awaiting-local-installation / candidate-rejected / initialization-incomplete / blocked-by-conflict / validation-failed）与退出报告七项（candidate/project UID、最终 manifest hash、生成与未执行操作、Git commit、**安装状态仅作本机信息**、后续恢复命令）。**澄清措辞**：退出报告第 5 项"安装状态仅作为本机信息"与 X2 一致——报告可含 local_installation_status，但绝不写入共享 monitor。
+
+---
+
+## 本轮闭合项
+
+| 主题 | 决策 |
+|---|---|
+| 共享 vs 本地状态 | X1-X5：monitor 只存共享语义；installation/integrity/lease 全部本地化或派生 |
+| 枚举定稿 | E1-E6：sequence 规则、state reason 8 组、transition reason 16、event_type 21、event-specific action、x-* 扩展边界 |
+| guard 与审批 | G1-G7：三 kind（runtime/validator/attestation）、attestation 流程、on_failure 三值、approval record 字段、事务同 ID |
+| 生成流程 | B1-B10：候选目录带 ID、.git/info/exclude、访谈可中断、revision 失效、五分类冲突、五层验证、七元组批准、清理、安装独立、六退出结果 |
+
+## 需你留意的补充（4 处）
+
+1. **E2 澄清**：`controller_integrity_mismatch` 作为 state_reason_code 仍可进 monitor；X3 禁的是"长期保存完整性快照字段"，不冲突（常态存 expected hash，故障时转 blocked 是状态记录非快照）。
+2. **G6 补充**：user-directive 物化为 directive record（进 ledger），approval event 引用其 ID。
+3. **B2 补充**：exclude 行 `/.supervised-candidates/` 锚定根；不允许改 exclude 时移项目外。
+4. **B10 澄清**：退出报告含 local_installation_status，但绝不写共享 monitor（与 X2 一致）。
+
+## 下一步清单
+
+1. Meta Skill 包结构（`skill/` + `src/supervised_project/`）落实；
+2. 五 Schema 的枚举/required/unevaluatedProperties 具体字段（骨架已齐，填细节）；
+3. 每条转换的完整 guard 参数表（guard ID → kind → 参数 → on_failure）；
+4. 访谈算法（渐进加载，`SKILL.md` 只保留访谈/冻结/审批/调用顺序）；
+5. adapter 模板（Codex / Claude Code / Cline-Roo）与 Hook payload fixture。
+
+按你说的渐进加载原则：详细 Schema、枚举、adapter 模板进 `assets/`/`references/`，生成/验证/实例化脚本进 `scripts/`，`SKILL.md` 只保留访谈、冻结、审批和调用顺序。

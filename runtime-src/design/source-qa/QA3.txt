@@ -1,0 +1,793 @@
+## 当前旧回答中的未决或冲突
+
+这些需要在本轮继续澄清：
+
+1. QA2 的主状态被称为“9 个”，实际列出了 `draft/ready/active/active_remote/review/paused/blocked/complete/failed/cancelled/cancelling` 共 11 个。
+2. QA2 D11 没有回答下载上限问题，误重复了 D12 的 paused 回答。
+3. QA2 F2 只说明 `whatwedo.md` 要可读，没有确定机器解析格式。
+4. 项目控制器的实际目录、命名、触发描述和更新所有权尚未冻结。
+5. “一个逻辑 Skill”如何跨 Codex、Claude、Cline/Roo 物理呈现尚未冻结。
+6. 公共 `supervised` 运行时是复制进每个项目，还是项目依赖一个全局安装包，尚未冻结。
+7. Meta Skill 的结束点究竟在“生成可审阅目录”还是“用户批准后完成安装”之后，尚未完全区分。
+8. Controller Skill 应包含多少项目特定内容，多少内容留在设计文件中，尚未冻结。
+9. Git 提交失败时，“回滚 monitor”后又“在 monitor 中写 blocked”无法同时成立。
+10. “付费 API 永远不能预授权”和“预算内免重复确认”实质上互相冲突。
+
+---
+
+# 第三轮问题：生成器—控制器契约
+
+这轮只讨论 Meta Skill 和唯一项目控制器之间的边界，不再讨论叶子 Skill。
+
+## A. 唯一控制器的身份与位置
+
+### A1
+
+是否正式冻结：
+
+> 每一个 supervised project 恰好拥有一个逻辑 Project Controller Skill；Meta Skill 不生成第二个项目级或模块级 Skill。
+允许冻结
+
+### A2
+
+项目控制器目录是否固定为：
+
+```text
+skills/<project-slug>/SKILL.md
+```
+
+还是允许用户在访谈时选择目录？
+
+建议固定规范路径，框架适配器只引用它。
+固定规范路径，访谈时可显示但不可改
+
+### A3
+
+Skill 命名规范要求小写字母、数字和连字符。若项目 ID 是 `PROJ1`，是否转换成：
+
+```yaml
+name: proj1
+```
+
+目录也使用：
+
+```text
+skills/proj1/
+```
+
+而 `PROJ1` 只作为项目显示 ID？
+允许
+
+### A4
+
+控制器名称是否直接使用项目 slug，还是增加明确后缀：
+
+- `proj1`
+- `proj1-controller`
+- `supervise-proj1`
+
+建议 `proj1-controller`，触发意图更明确，也能避免与普通领域 Skill 重名。
+选择projectname-controller的格式
+
+### A5
+
+是否要求控制器是完整标准 Skill 包：
+
+```text
+skills/proj1-controller/
+├── SKILL.md
+├── agents/openai.yaml
+├── references/
+└── scripts/
+```
+
+其中 `references/` 和 `scripts/` 按需创建，不创建空目录？
+允许
+
+### A6
+
+项目控制器是否必须纳入目标项目 Git，并和第一次项目治理初始化一起提交？
+确认
+
+### A7
+
+一个 Git 仓库是否可能包含多个独立 supervised project？
+
+例如：
+
+```text
+repo/
+├── project-a/
+│   └── skills/project-a-controller/
+└── project-b/
+    └── skills/project-b-controller/
+```
+
+如果可能，控制器是一项目一个，而不是一仓库一个，对吗？
+确认
+
+### A8
+
+项目根目录和控制器所属任务目录不一致时，哪个目录决定：
+
+- `monitor.yaml` 位置；
+- `whatwedo.md` 位置；
+- Git 提交范围；
+- Hook registry 映射？
+项目根目录是唯一锚点
+- `monitor.yaml` / `whatwedo.md` / `.logs/` / `hooks/` / `schemas/` 都位于项目根；
+- Git 提交范围 = 项目根目录（控制器在项目根内）；
+- Hook registry 映射 `project_root → project_id`（注册表存项目根路径）。
+项目根与任务目录不一致时（如控制器装在别处），以项目根为准，控制器路径只是项目根下的一个引用（`controller.canonical_path` 始终相对项目根）
+
+### A9
+
+是否在 `project_design.yaml` 中增加固定的 `controller` 段：
+
+```yaml
+controller:
+  skill_name: proj1-controller
+  canonical_path: skills/proj1-controller/SKILL.md
+  generator: build-supervised-project
+  generator_version: 0.1.0
+  generated_at: ...
+  supported_adapters: [...]
+```
+
+这样 Meta Skill 可以确定性再生成和检测漂移。
+确认
+
+### A10
+
+Meta Skill 是否生成 `controller_manifest.json`，记录控制器文件清单和哈希？  
+还是认为 `project_design.yaml.controller` 已经足够，避免多一个文件？
+均需要
+- `project_design.yaml.controller` 段：身份与元数据；
+- `controller_manifest.json`：**文件清单 + 逐文件 SHA-256**，漂移检测与审计用。
+不构成冗余——controller 段是声明，manifest 是事实清单，职责不同
+
+---
+
+## B. 控制器 Skill 内容的边界
+
+### B1
+
+建议控制器 `SKILL.md` 只包含：
+
+- 项目身份与触发；
+- 控制算法；
+- 强制上下文恢复顺序；
+- 状态/权限/证据规则；
+- 如何加载当前 Module/Event；
+- 如何调用监督脚本；
+- 何时继续、暂停、阻塞、评审；
+- 指向项目设计文件的路径。
+
+它不内嵌完整 Module 树、完整环境配置或全部历史。是否同意？
+同意
+
+### B2
+
+项目的实际目标和领域内容主要保存在：
+
+- `project_design.yaml`
+- `modules/*/module_design.yaml`
+- `study_design.yaml` 等领域设计
+- controller 的 `references/`
+
+其中哪些内容必须进入控制器 `references/`，哪些只留在项目根目录？
+| 内容 | 存放位置 |
+|---|---|
+| 项目目标、验收、全局规则 | `project_design.yaml` |
+| 模块目标、依赖、验收、环境、权限、预算 | `modules/*/module_design.yaml` |
+| 领域设计（研究/内容/数据） | `study_design.yaml` / `content_design.yaml` / 等 |
+| 实时状态 | `monitor.yaml` |
+| 事件证据 | `whatwedo.md` |
+| 项目专属操作说明（不能结构化） | 控制器 `references/`（仅此一项） |
+references/ 只放"无法放入结构化设计文件的项目专属操作说明"，如特殊流程、组织约定、手工步骤；其余一律留在项目根
+
+### B3
+
+如果控制器只读取根目录设计文件，它仍然是“项目专属 Skill”；这种专属性来自：
+
+- 项目专属触发描述；
+- 项目专属恢复顺序；
+- 项目规则；
+- 项目路径和设计引用；
+- 项目权限与完成逻辑。
+
+是否满足你的定位，还是你希望它在 `SKILL.md` 中直接写入更多项目业务计划？
+确认该定位满足：控制器的专属性来自**触发描述、恢复顺序、规则引用、路径与设计引用、权限与完成逻辑**——不需要也不应把业务计划写进 SKILL.md。业务细节随设计文件演进，SKILL.md 保持稳定，避免每次设计变更都重生成
+
+### B4
+
+项目模块很多时，控制器是否只加载：
+
+1. 项目级设计；
+2. 当前 Module 的设计；
+3. 当前 Event；
+4. 相关证据；
+
+而不一次加载其他 Module？这符合 Skill 的渐进式加载原则。
+同意渐进式加载：控制器只加载
+1. 项目级设计；
+2. 当前 Module 的设计；
+3. 当前 Event/Subtask；
+4. 相关证据。
+不一次加载其他 Module。上下文恢复摘要（QA1 M159）继续适用
+
+### B5
+
+控制器的 `scripts/` 应包含什么？
+
+建议只包含控制器专属的确定性包装工具，例如：
+
+- context reconstruction；
+- project validation；
+- status/ledger wrapper。
+
+业务代码仍位于项目业务目录，不放入 Skill 包。是否同意？
+同意
+
+### B6
+
+控制器的 `references/` 是否只包含不能放入结构化设计的项目专属操作说明？  
+是否禁止把 `project_design.yaml` 再复制一份进去？
+- `references/` 只放不能结构化表达的专属操作说明；
+- 禁止把 `project_design.yaml` 或 `module_design.yaml` 复制进 references/，引用路径即可。
+
+### B7
+
+项目控制器是否完全禁止自行修改自己的 `SKILL.md`？
+
+建议只有重新调用 `build-supervised-project` 才能更新控制器定义。
+确认
+
+### B8
+
+用户是否可以手工修改生成的控制器？
+
+请选择：
+
+- 禁止，检测到漂移即暂停并要求重新生成；
+- 允许修改受保护区块之外的扩展区；
+- 允许自由修改，但 Meta Skill 更新前执行三方合并。
+
+建议第二种：生成区块由 Meta Skill管理，用户扩展放独立 `references/user-overrides.md`，避免直接修改 `SKILL.md`。
+选择第二种，这里我想接下来进一步讨论
+
+### B9
+
+Module 设计变化是否一定需要重新生成控制器？
+
+建议：
+
+- 仅 Module 内容变化：更新设计文件，不重新生成控制器；
+- 控制算法、恢复规则、框架、权限模式变化：重新生成控制器。
+
+是否同意？
+同意
+
+### B10
+
+控制器是否需要在 `ready` 状态下也能被调用，用于：
+
+- `status`
+- `diagnose`
+- 展示冻结计划
+- 请求激活
+
+但不得执行项目业务？
+确认
+
+---
+
+## C. 控制器的运行权限
+
+### C1
+
+项目控制器是项目本体的实际执行者，因此是否确认它可以直接使用 Agent 的通用能力完成业务工作，不要求必须存在其他 Skill？
+v1版本确认控制器是项目本体的实际执行者，后续考虑扩展
+
+### C2
+
+若用户明确提供了其他 Skill，控制器可以调用；若缺少某个专业 Skill，则：
+
+- 使用 Agent 通用能力继续；
+- 标记 blocked/missing_capability；
+- 询问用户是否安装或生成相关 Skill。
+
+哪一种是默认？
+
+建议优先使用通用能力；只有项目设计声明该 Skill 为硬依赖时才 blocked。
+询问用户是否安装或生成相关 Skill
+
+### C3
+
+当前 Meta Skill 是否完全不定义“如何寻找、选择和调用其他 Skill”？  
+可以只预留一个可选的 `capabilities` 字段，具体协议以后再设计。
+确认，具体协议后续独立设计（与 controller-only 边界一致）
+
+### C4
+
+项目控制器能否在冻结范围内自行：
+
+- 细化 Subtask；
+- 调整执行顺序；
+- 新增低风险失败排查 Event；
+- 记录替代路线？
+
+此前回答倾向允许，请确认这些都不需要重新调用 Meta Skill。
+确认
+
+### C5
+
+哪些变化必须重新调用 Meta Skill？
+
+建议至少包括：
+
+- 新增/删除 Module；
+- 修改根目标；
+- 修改最终验收；
+- 增加 Agent 框架；
+- 改变权限模型；
+- 改变状态机；
+- 修改控制器规则；
+- schema 升级。
+以下情况：
+- 修改根目标；
+- 修改最终验收；
+- 改变状态机；
+- 修改控制器规则；
+- schema 升级
+
+### C6
+
+控制器发现需要 Change Request 时，应：
+
+1. 生成 `changes/CR-xxxx.yaml` 草稿；
+2. 将项目转为 `review` 或 `blocked`；
+3. 提示用户显式调用 `build-supervised-project`；
+4. 自己不执行 Meta Skill。
+
+是否同意？
+同意
+
+### C7
+
+项目控制器一次被唤醒后，运行到哪个边界才结束？
+
+- 完成一个 Subtask；
+- 完成当前 Event；
+- 持续推进所有安全工作，直到 blocked/paused/review/真实时间限制；
+- 由项目设计配置。
+
+此前 Hook 设计更接近第三种，需要明确。
+第三种
+
+### C8
+
+一个 Event 内可以有多个原子提交，提交后控制器应继续检查剩余 Subtask，对吗？
+确认
+
+### C9
+
+控制器进入 `review` 后是否只能：
+
+- 生成验收摘要；
+- 回答状态问题；
+- 修复用户明确指出的问题；
+
+而不能自行开启新范围？
+确认：review 状态下控制器只能：生成验收摘要、回答状态问题、修复用户明确指出的问题。不得自行开启新范围；新范围必须走 C4/C5 分类
+
+### C10
+
+用户直接在项目任务中提出新工作时，控制器如何判断：
+
+- 当前范围内补充；
+- 新 Event；
+- 新 Module；
+- Change Request？
+
+是否需要生成一个确定性的范围分类规则？
+需要确定性范围分类规则（写入 AGENTS.md 规则段）：
+ 
+| 用户提出的新工作 | 分类 | 处理 |
+|---|---|---|
+| 修改当前 Subtask 的实现细节 | 范围内补充 | 直接细化，记录 |
+| 当前 Module 内的新工作 | 新 Event | 追加事件树，记录 |
+| 新业务子系统 | 新 Module | 必须 CR（C5） |
+| 改变根目标/验收 | CR | 生成 CR 草稿 → review |
+ 
+规则判定：先比 Module 级（跨模块=CR），再比 Event 级（同模块=新 Event），再比 Subtask 级（同事件=补充）。模糊案例默认升级为"新 Event + 提示用户确认"。
+
+---
+
+## D. Meta Skill 的生成与退出边界
+
+### D1
+
+Meta Skill 的一次标准运行是否是：
+
+```text
+访谈
+→ 冻结设计
+→ 生成唯一控制器
+→ 生成治理文件和 Hook
+→ 静态验证和隔离模拟
+→ 输出审阅报告
+→ 结束
+```
+确认，生成完成后状态 = `ready`或 `ready + awaiting_hook_installation`
+
+### D2
+
+Hook 安装和 registry 修改需要额外批准。它们是：
+
+- Meta Skill 本次运行的可选最后阶段；
+- Meta Skill 只生成命令，由用户以后执行；
+- 由独立安装器负责。
+是可选最后阶段，Meta Skill根据所在框架自行搭建符合框架规则的hook等
+
+### D3
+
+如果用户选择“先提供可审阅目录”，Meta Skill 是否应在生成后立即结束，状态保持 `ready_uninstalled`？  
+但当前状态枚举没有该状态，是否使用：
+
+```yaml
+state: ready
+reason_code: awaiting_hook_installation
+```
+确认，并且此选择设置为默认
+
+### D4
+
+用户之后要求安装 Hook 时，是重新调用 Meta Skill，还是运行：
+
+```text
+supervised install --project ...
+```
+
+建议使用 CLI，不需要重新进行设计访谈。
+同意：安装 Hook 使用 `supervised install --project ...`，不过我对实际出现这个情况存疑，请你给我几个实例让我判断
+
+### D5
+
+Change Request 模式下，Meta Skill是否必须先确认：
+
+- 项目已 paused/review；
+- 没有控制器持有写 lease；
+- 不会修改正在执行的控制规则；
+- 活跃远程作业状态已记录？
+确认 CR 模式前置检查（Meta Skill 生成前必须确认）：
+- 项目已 paused/review（不允许在 active 时改设计）；
+- 没有控制器持有写 lease（或已过期）；
+- 不会修改正在执行的控制规则（本次修改影响下一版本）；
+- 活跃远程作业状态已记录（不中断作业，只记录）
+
+### D6
+
+Meta Skill 更新控制器时，应采用：
+
+- 完整再生成；
+- 受管理区块更新；
+- 生成候选文件并三方比较。
+
+建议第三种最安全：生成候选、展示 diff、用户批准后替换。
+选择第三种
+
+### D7
+
+Meta Skill 是否需要生成一份“控制器生成报告”，列出：
+
+- 设计输入；
+- 生成文件；
+- controller hash；
+- 适配器；
+- 未支持能力；
+- 验证结果；
+- 尚未执行的安装动作？
+
+该报告放在对话中，还是项目受跟踪文件中？
+设计输入、生成文件清单、controller hash、适配器、未支持能力、验证结果、尚未执行的安装动作。对话中只给摘要
+
+### D8
+
+Meta Skill 是否可以在项目 `draft` 阶段创建 Git commit？  
+还是必须用户先批准生成内容，再创建初始化 commit？
+不在 draft 阶段创建任何 Git commit；用户批准生成内容后，由生成器创建
+
+---
+
+## E. 一个逻辑 Skill 如何跨框架
+
+### E1
+
+是否确认：
+
+> 项目只有一个逻辑 Controller Skill，但允许存在多个框架桥接文件；桥接文件不是新的 Skill，也不拥有独立状态。
+确认
+
+### E2
+
+Canonical Controller 是否固定为：
+
+```text
+skills/<project-slug>/SKILL.md
+```
+
+Codex、Claude、Cline/Roo 都指向这一个文件？
+确认
+
+### E3
+
+当框架原生支持 Skill 时，适配器应：
+
+- 原地引用 canonical Skill；
+- 创建符号链接；
+- 复制 Skill 到框架目录；
+- 创建薄包装 Skill。
+
+建议优先原地引用或薄包装，避免复制后漂移。Windows 符号链接不应作为默认。
+优先级：原地引用 > 薄包装 > 符号链接 > 复制
+
+
+### E4
+
+当框架不支持标准 Skill 时，是否生成最小桥接文件，例如：
+
+```text
+CLAUDE.md
+.clinerules
+```
+
+其中只要求读取 canonical Controller Skill、`AGENTS.md` 和 `monitor.yaml`？
+确认
+
+### E5
+
+框架桥接文件是否可以包含框架专属安全/Hook 说明，但不得复制项目控制算法？
+确认
+
+### E6
+
+是否需要统一的 Hook→Controller 恢复载荷 schema，例如：
+
+```yaml
+schema_version:
+project_id:
+project_root:
+controller_skill:
+framework:
+event_type:
+session_id:
+monitor_seq:
+current_module:
+current_event:
+current_subtask:
+reason:
+```
+同意统一 Hook→Controller 恢复载荷 schema
+
+### E7
+
+Hook 的职责是否严格限制为：
+
+- 定位项目；
+- 校验最小状态；
+- 防止重入；
+- 产生恢复载荷；
+- 要求框架加载 canonical Controller；
+- 决定允许结束还是继续。
+
+Hook 不自行选择 Module、规划业务或执行项目，对吗？
+确认
+
+
+### E8
+
+公共监督核心负责合法状态转换和日志原子性，但项目控制器负责决定“应该做什么”，是否确认？
+确认
+
+### E9
+
+多个框架交替运行时，它们是运行同一个逻辑控制器，只是 session/framework 字段不同，对吗？
+确认
+
+### E10
+
+一个框架无法自动加载 canonical Skill 时，降级方式为是：
+
+1. Hook 注入明确读取路径；
+2. 用户运行统一 `supervised resume --project <root>`；
+3. 不生成第二份完整控制器。
+
+---
+
+## F. 公共运行时与项目内代码
+
+### F1
+
+目前同时存在两个意图：
+
+- 公共 `supervised` CLI 可通过 pipx/uv 全局安装；
+- Hook 公共核心和源码必须提交到每个项目 Git。
+
+最终采用哪种？
+
+方案一：
+
+- 全部运行时代码复制到每个项目；
+- 无全局 Python 包依赖；
+- 容易审计，但升级困难。
+
+方案二：
+
+- 项目只保存配置、适配器和版本 pin；
+- 全局安装 `supervised` 包；
+- 易升级，但项目不能独立运行。
+
+方案三：
+
+- 项目保存适配器和最小 wrapper；
+- 全局包提供公共核心；
+- 项目 manifest 记录版本、hash 和兼容范围；
+- 可选择 vendor 公共核心用于离线运行。
+
+建议方案三。
+方案三
+
+### F2
+
+项目控制器的 `scripts/` 是否调用 `supervised` CLI，而不是复制状态机实现？
+确认
+
+### F3
+
+`schemas/` 是复制到每个项目，还是由全局包提供？
+
+建议项目保存它实际使用的 schema 快照，确保历史可验证；全局包保存最新 schema。
+采纳你的建议
+
+### F4
+
+当全局 CLI 版本与项目 pin 不匹配时：
+
+- 拒绝运行；
+- 自动迁移；
+- 兼容范围内运行；
+- 提示用户更新。
+
+建议兼容范围内运行，超出范围拒绝并生成迁移计划。
+同意
+
+### F5
+
+公共核心升级是否属于 Change Request，还是普通工具升级？
+
+如果升级会改变状态语义、权限或 Hook 行为，应走 CR；纯 bugfix 可以走受审计升级。是否同意？
+同意区分
+
+### F6
+
+项目控制器是否必须在没有联网的情况下正常读取状态、执行本地任务和生成恢复报告？
+由于目前测试使用的是大模型API，此情况无法成立，唯一要考虑的是额度用完之后能不能完成正在进行的任务
+
+---
+
+## G. 旧问答中的最后几个冲突
+
+### G1
+
+最终主状态是否确定为 11 个：
+
+```text
+draft
+ready
+active
+active_remote
+review
+paused
+blocked
+failed
+cancelling
+cancelled
+complete
+```
+确认
+
+### G2
+
+下载上限此前未回答。Meta Skill 应：
+
+- 要求用户明确填写；
+- 提议 100GB 但必须确认；
+- 对无下载项目允许 `null`；
+- 不设统一建议值。
+
+- 无下载需求的项目 → 允许 `null`；
+- 有下载需求 → **建议上限 100GB，必须用户明确确认**；
+- 不设统一默认值（遵守"禁止静默默认"）
+
+### G3
+
+`whatwedo.md` 必须兼顾人读和机器校验。建议每条记录采用：
+
+```markdown
+## R0001 — EV-001 / T-01
+
+人类可读摘要、原因、方法、结果、证据与决策。
+
+<!-- machine-record
+{canonical JSON}
+-->
+```
+
+哈希只针对 canonical JSON，最终报告读取人类段落和机器记录。是否接受？
+拆分成两个文件，一个给人读，保持与所给参考相似的格式，一个给机器记录用，使用JSON，下面语境中的wwd同时指两个文件
+
+### G4
+
+冻结设计文件的更新语义是否是：
+
+- 当前文件在新设计批准后移入 archive；
+- 创建新的当前文件；
+- archive 中的旧版本永不修改；
+- `whatwedo.md` 追加版本切换记录。
+
+这比“冻结文件只能追加”更准确，是否同意？
+同意该更新语义
+
+### G5
+
+付费 API 的最终规则请选择一个：
+
+- 每次调用都询问，不存在任何预授权；
+- 用户可以批准一个明确预算和 API 范围，在范围内免重复确认；
+- 只允许免费 API。
+
+QA2 D10 同时选择了前两种。
+- 默认：付费 API 每次调用都询问；
+- 可选（用户在设计时明确批准）：批准明确预算额度 + 明确 API 范围，范围内免重复确认，但每次调用记录到账本，到达预算上限自动转 blocked/budget_exhausted；
+- 不存在无限期、无范围的预授权
+我对这个情况的出现感到疑惑，请你举几个实例
+
+### G6
+
+Git 提交失败时，`monitor.yaml` 无法可靠写入新的 blocked 状态。是否允许增加本地 fail-safe latch：
+
+```text
+.logs/failsafe.json
+```
+
+Hook 检测到 latch 后，无论 `monitor.yaml` 写什么，都停止继续并提示人工恢复。  
+这会使 `monitor.yaml` 不再是“唯一安全信号”，但仍是唯一语义状态源。
+- 写入时机：monitor.yaml 提交失败且无法安全写入 blocked 时；
+- Hook 检测到 latch → **无条件停止继续，提示人工恢复**（无论 monitor.yaml 写什么）；
+- 人工处理后删除 latch 并记录；
+- monitor.yaml 仍是唯一语义状态源；latch 只是本地故障信号，不承载语义状态。
+
+### G7
+
+批准识别不应只依靠“可以/OK”等词，否则容易误判。是否要求批准必须绑定到明确动作：
+
+```text
+approval_id: AP-0012
+action: install_hook
+```
+
+用户文字或框架 UI 必须对应这个 action 才生效？
+同意绑定式批准：批准必须对应明确 `approval_id` + `action`
+- 每次需要批准的动作先生成 approval_id（含 action 描述）；
+- 用户文字（"批准 AP-0012"）或框架 UI 确认必须命中该 ID 才生效；
+- 批准记录保存：approval_id、action、原文摘要、session ID、时间戳（写入 whatwedo.md）
+
+### G8
+
+Meta Skill 与 PTMv2 无关，因此第一版测试只使用隔离 fixtures，不对真实 PTMv2 做任何迁移或修改，对吗？
+确认
+
+---
+
+建议你在下一份回答中优先处理 A1–A10、B1–B10、C1–C10、D1–D8 和 E1–E10。这些问题才真正定义了“Meta Skill 生成一个项目最高控制器 Skill”的产品边界。

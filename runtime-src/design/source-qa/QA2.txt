@@ -1,0 +1,949 @@
+我已经完整理解 [QA1.txt](C:/Users/29474/Desktop/QA1.txt)。大部分一级架构已经冻结，不需要重问。现在最重要的是解决“模块化、环境真源、预算、状态一致性、Git 自引用、跨平台运行时”这些二级问题。
+
+## 已经明确的核心设计
+
+- Skill 名称：`build-supervised-project`。
+- 研究/计算项目优先，同时支持软件、数据工程、内容生产和通用长任务。
+- Meta Skill 只生成骨架、治理层、公共监督核心、框架适配器和验证工具，不执行项目本体。
+- 生成完成后停在 `ready`；用户明确激活后，项目运行时才进入 `active`。
+- `monitor.yaml` 是实时状态唯一真源；`AGENTS.md` 只保存稳定规则和路径。
+- `whatwedo.md` 严格追加，使用 record ID、event ID、状态转换和 SHA-256 链。
+- `.logs/` 使用 JSONL、Git ignore、写前脱敏、并发锁和 fail-closed。
+- Git 是硬性要求；一个可验证结果对应一个原子提交。
+- 公共核心使用 Python，框架采用适配器模式。
+- 第一版目标包括 Codex、Claude Code、Cline/Roo，以及 Windows、Linux。
+- 项目级 Hook 为主；用户级只保留 registry、安装入口和审计 manifest。
+- 正式激活、Hook 安装、用户配置修改和项目修改分别批准。
+
+## 当前必须消除的设计冲突
+
+1. `study_design.yaml` 被要求用于研究、内容和通用项目，但其名称与后两者不匹配。
+2. 主状态是固定枚举，但回答中又出现 `paused_network`、`blocked_recovery`、`blocked_unknown` 等复合状态。
+3. `paused` 被定义为用户主动暂停，但又用于无进展、预算耗尽和无人值守超时。
+4. `failed → recovery` 中的 `recovery` 不在状态枚举里。
+5. `active → complete` 需要用户验收，但缺少“等待验收”状态。
+6. `monitor.yaml` 受 Git 跟踪，但跨机器文件锁不能靠本地文件锁解决。
+7. 强制 YAML 与“PyYAML 可选”不兼容：Python 标准库不能可靠解析通用 YAML。
+8. `whatwedo.md` 同一条记录既要和工作一起提交，又要写入该次 commit hash，存在自引用问题。
+9. 原始数据通常不能以 Git 仓库作为真源，需要区分代码、数据和产物的权威存储。
+10. “临时文件自动清理”与“删除永远不能预授权”互相冲突。
+11. 心跳进程崩溃后无法自己把状态改成 blocked，需要外部 watchdog 或下次会话检测。
+12. Skill 本身已经接近一个“Python CLI + Skill 包 + Hook 运行时”的组合产品，需要明确仓库边界。
+
+下面进入第二轮。
+
+---
+
+## A. 项目、模块和版本体系
+
+### A1
+
+是否确认以下层级？
+
+```text
+Project
+└── Module
+    └── Event / Checkpoint
+        └── Subtask
+            └── Tool actions
+```
+
+建议每个项目至少有一个 Module；Event 严格单父节点；Subtask 是最小可验证结果。
+确认
+
+### A2
+
+“Module”具体代表什么？
+
+- 一个业务子系统，例如数据处理、模型训练、报告；
+- 一个可独立执行和验收的工作流；
+- 一个 Agent 的责任区域；
+- 上述三者均可？
+Module = 三者均可，但以第一个为主：一个 Module 是一个业务子系统（数据处理、模型训练、报告），同时天然是一个可独立执行与验收的工作流；Agent 责任区通过 assignee 字段表达，不额外建模。一个 Module 对应一个责任 Agent（可多 Agent 轮流，但同一时刻一个主 Agent）
+
+### A3
+
+每个 Module 是否拥有独立的：
+
+- profile；
+- 输入输出；
+- 环境；
+-权限；
+-预算；
+-完成条件；
+-设计版本？
+每个 Module 拥有独立 profile、输入输出、环境、权限、预算、完成条件、设计版本。这些字段从项目级继承默认值，Module 级可覆盖（覆盖不超上层剩余额度，见 D2）
+
+### A4
+
+模块设计采用哪种方式？
+
+- 建议：根 `project_design.yaml` 保存项目级规则，`modules/<module-id>/module_design.yaml` 保存模块详情；
+- 所有模块都放在一个 `project_design.yaml` 的 `modules` 数组中。
+
+当模块很多时，第二种会让文件很大。
+接受建议方案：根 project_design.yaml 保存项目级规则（目标、全局路径、全局预算、全局权限、验收总纲），modules/<module-id>/module_design.yaml 保存模块详情。模块多时第二种会让根文件膨胀；拆分后也便于多 Agent 分工与版本演进
+
+### A5
+
+是否仍只保留一个项目级 `monitor.yaml` 和一个 `whatwedo.md`，通过 `module_id` 区分模块？  
+我建议如此，避免多个账本和状态文件产生跨模块锁竞争。
+只保留一个项目级 monitor.yaml 和一个 whatwedo.md，通过 module_id 区分模块。避免多个账本和状态文件的跨模块锁竞争；账本按 module_id 过滤视图即可
+
+### A6
+
+模块之间是否允许依赖关系？如果允许，严格树可能不足以表达：
+
+```text
+module-report 同时依赖 module-analysis 和 module-figures
+```
+
+请选择：
+
+- 模块仍严格树，只允许依赖父模块；
+- 模块可形成 DAG，但每个 Event 仍严格树；
+- 不表达依赖，只由主 Agent 排序。
+
+建议第二种。
+模块可形成 DAG（module-report 依赖 module-analysis、module-figures），每个 Event 仍严格树。依赖关系写入 module_design.yaml 的 depends_on: [module-analysis, module-figures]，执行器据此排序；禁止循环依赖（schema 校验）
+
+### A7
+
+是否允许不同模块同时运行？若允许：
+
+- 是否需要用户在项目设计阶段整体授权；
+- 每次启动并行模块是否再询问；
+- 是否限制最大并行模块数；
+- 是否允许不同环境并行、同一环境串行？
+允许不同模块同时运行，但需：
+- 项目设计阶段整体授权（写入 project_design.yaml 的 `concurrency` 段）；
+- 每次实际启动并行模块不再询问（已授权）但记录；
+- 默认最大并行模块数=5（可配）；
+- 同一环境串行、不同环境可并行（同一环境并行会竞争资源与写锁）。
+ 
+
+### A8
+
+是否允许不同模块由不同 Agent 框架执行，例如 Codex 负责代码、Claude Code 负责报告？  
+如果允许，仍由一个主 Agent 持有状态写锁，对吗？
+允许不同模块由不同 Agent 框架执行，仍由一个主 Agent 持有状态写锁。多框架 = 多执行器，但状态真源唯一；主 Agent 由 monitor.yaml 的 lock_owner 指定，其他执行器只读状态、通过消息/文件上报结果
+
+### A9
+
+建议明确五种不同版本号，你是否同意？
+
+- `tool_version`：Meta Skill/CLI 版本，如 `0.1.0`；
+- `schema_version`：YAML/JSON schema 格式版本；
+- `project_design_version`：项目冻结设计版本；
+- `module_design_version`：单模块设计版本；
+- `monitor.seq`：运行时单调递增序号。
+同意
+
+### A10
+
+Change Request 应采用哪种存储方式？
+
+- `changes/CR-0001.yaml`，批准后生成新的设计文件；
+- 只在 `whatwedo.md` 追加 CR，再直接生成新设计版本；
+- 两者都要。
+
+建议两者都要：CR YAML 是机器输入，账本是审计证据。
+两者都要
+
+### A11
+
+冻结设计文件的版本命名是否使用：
+
+```text
+project_design.v1.yaml
+project_design.v2.yaml
+```
+
+还是始终使用 `project_design.yaml`，旧版本放入 `design/archive/`？
+始终使用 project_design.yaml，旧版本移入 design/archive/project_design.v1.yaml
+
+### A12
+
+Module 完成后是否允许重新打开？如果允许，是：
+
+- Module 内追加 reopen；
+- 新建 Module 版本；
+- 新建替代 Module 并将旧 Module 标记 superseded？
+Module 完成后允许重新打开，按需选择（默认按严重性）：
+- 小修（内容修正、补充证据）→ Module 内追加 reopen 记录；
+- 范围扩大 → 新建 Module 版本（`module_design.vN`）；
+- 替代性重做 → 新建替代 Module，旧 Module 标记 `superseded`。
+冻结设计文件只追加，不修改（延续第一轮规则）
+
+---
+
+## B. 不同项目预设的设计文件
+
+### B1
+
+建议把通用冻结设计拆成：
+
+- 所有项目：`project_design.yaml`
+- 研究项目：`study_design.yaml`
+- 内容/图表/视频项目：`content_design.yaml`
+- 软件项目：可选 `software_design.yaml`
+- 数据工程：可选 `data_design.yaml`
+
+是否接受？这比让内容项目使用 `study_design.yaml` 更清晰。
+接受
+
+### B2
+
+如果不接受，`study_design.yaml` 在内容和通用项目中具体保存什么？
+
+### B3
+
+全局“不得根据结果倒推目标”建议改写为：
+
+> 不得根据中间结果静默修改目标、验收标准、主比较、范围或报告规则；任何变更必须经过 Change Request。
+
+是否同意用这条作为所有项目的通用规则？
+可以，但不通过全局钩子实现，而是meta skill在构造工具时注入
+
+### B4
+
+内容/视频项目需要预先冻结哪些内容？
+
+- 目标受众；
+- 叙事目标；
+- 章节/镜头结构；
+- 风格；
+- 长度；
+- 引用标准；
+- 图表和视频规格；
+- 发布平台；
+- 验收标准？
+目标受众、叙事目标、章节/镜头结构、风格（含视觉规范）、长度、引用标准、图表/视频规格（分辨率、时长、格式）、发布平台、验收标准、时间线、发布日历、版权来源清单
+
+### B5
+
+软件项目是否必须预先冻结：
+
+- 支持平台；
+- API/CLI 契约；
+- 测试标准；
+- 性能指标；
+- 安全边界；
+- 兼容性；
+- 发布方式？
+支持平台、API/CLI 契约（含版本化策略）、测试标准（覆盖率、测试框架）、性能指标（如 p95 < 200ms）、安全边界（认证、数据保护）、兼容性矩阵、发布方式（包/镜像/制品）。不生成时这些字段落入 project_design.yaml 的 quality_gates 段
+
+### B6
+
+数据工程项目是否需要独立的数据契约、schema、质量规则、增量处理和回滚规则，还是全部放进 `project_design.yaml`？
+数据契约、schema、质量规则（完整性/唯一性/时效性）、增量处理策略、回滚规则 全部放进 project_design.yaml 的 data 段（默认）；仅当数据工程是独立大模块时用 data_design.yaml 拆分
+
+---
+
+## C. 环境、数据与权威真源
+
+### C1
+
+建议对不同资产分别指定真源，而不是让整个项目只有一个真源：
+
+| 资产类型 | 建议权威真源 |
+|---|---|
+| 代码、设计、schema、账本 | Git |
+| 原始数据 | 持久化数据环境 |
+| 输入元数据和哈希 | Git 中的 manifest |
+| 临时输出 | 算力环境 |
+| 验证后的正式产物 | 持久化环境或制品库 |
+| 本地行动日志 | 当前控制环境 `.logs/` |
+
+是否接受？
+补充两条：
+- `artifacts_manifest.yaml`（Git 跟踪）是正式产物的权威索引：路径、版本、哈希、来源环境、验收状态；
+- 每个环境的 `role` 字段声明其真源职责，schema 校验确保职责不冲突
+
+### C2
+
+原始数据是否确定不进入 Git，只在 Git 中保存逻辑路径、版本、来源和哈希？
+原始数据不进入 Git；Git 只保存逻辑路径、版本、来源、哈希（inputs_manifest.yaml）。数据文件本身存持久化数据环境
+
+### C3
+
+大型正式产物，例如模型、视频、数据集，使用什么真源？
+
+- Git LFS；
+- 对象存储；
+- NAS/共享盘；
+- Release；
+- 用户按项目指定。
+
+是否需要统一 `artifacts_manifest.yaml`？
+需要统一 artifacts_manifest.yaml（见 C1），其中记录产物在制品库中的地址与哈希
+默认用户按项目指定；候选优先级：对象存储 > NAS/共享盘 > Git LFS > Release
+
+### C4
+
+算力环境禁止修改源代码，但应允许写哪些目录？
+
+建议仅允许：
+
+- 远程日志目录；
+- 临时目录；
+- checkpoint 目录；
+- staging outputs。
+
+正式产物必须经校验后导入持久化环境。
+算力环境只允许写：远程日志目录（<job>/logs/）、临时目录（<job>/tmp/）、checkpoint 目录（<job>/checkpoints/）、staging outputs（<job>/outputs/）。正式产物必须经 C5 流程导入持久化环境后，才能进入正式提交。算力环境一律禁止写源码、设计文件、账本。
+
+### C5
+
+从算力环境导回正式产物时，是否强制执行：
+
+1. 远程生成哈希；
+2. 传输；
+3. 本地重新计算哈希；
+4. 运行产物验证器；
+5. 更新 manifest；
+6. 才能纳入正式提交？
+确认强制执行六步产物导入流程（远程生成哈希 → 传输 → 本地重算哈希 → 产物验证器 → 更新 manifest → 纳入正式提交）。六步缺一不可；任一步失败则产物标记 unverified，不得纳入正式提交
+
+### C6
+
+“持久化环境”是否可以是：
+
+- 本地磁盘；
+- Git 仓库；
+- NAS；
+- 对象存储；
+- 数据库；
+- 多种组合？
+持久化环境 = 多种组合（本地磁盘 + Git 仓库 + NAS + 对象存储 + 数据库均可），按资产类型分配（见 C1 表）。schema 要求每个持久化环境声明：可写资产类型、保留策略、备份策略、访问方式
+
+### C7
+
+弹性容器建议分成两个标识：
+
+- `env_id`：稳定的逻辑环境，如 `gpu-training`；
+- `instance_id`：本次临时容器/Pod/作业实例。
+
+是否同意？
+同意拆分 env_id（稳定逻辑环境，如 gpu-training）与 instance_id（本次临时容器/Pod/作业实例，如 job-20260805-001）。所有远程作业记录两者的映射。
+
+### C8
+
+弹性容器是否必须记录：
+
+- 镜像名称和 digest；
+- 容器运行时；
+- 启动器；
+- 工作目录；
+- 只读和可写挂载；
+- CPU/GPU/内存；
+- 网络权限；
+- 环境变量名称；
+- checkpoint 路径；
+- 输出归档位置；
+- TTL；
+- 抢占/重启策略？
+弹性容器记录字段（全部写入 remote_jobs[].container）：镜像名+digest、容器运行时、启动器（launcher 类型）、工作目录、只读/可写挂载列表、CPU/GPU/内存、网络权限、环境变量名称（不含值）、checkpoint 路径、输出归档位置、TTL、抢占/重启策略。字段缺省时 schema 校验失败
+
+### C9
+
+Meta Skill 是否允许构建容器镜像，还是只记录和使用用户已有镜像？  
+构建镜像属于外部资源操作，建议第一版只使用用户提供的镜像。
+只记录和使用用户已有的镜像，不构建新镜像
+
+### C10
+
+对于 Kubernetes，第一版究竟是：
+
+- 只记录声明并明确不支持启动；
+- 生成基础 Job manifest，但不安装/提交；
+- 完整启动与监控；
+- 通过 SSH 到已有控制节点间接操作？
+
+你上一轮同时说“支持 Kubernetes 字段”和“v1 标记能力缺口”，需要进一步冻结。
+冻结：Kubernetes v0.1 = 只记录声明并明确不支持启动。不生成 Job manifest、不安装、不提交、不通过 SSH 间接操作。能力矩阵中声明 k8s_launch: unsupported；用户可自行使用外部工具启动，监督核心只通过轮询状态文件/日志感知结果。
+
+### C11
+
+PBS 第一版是否实际实现，还是和 Kubernetes 一样只做声明？
+只做声明，不实际实现
+
+### C12
+
+WSL 是独立环境，还是 Windows 控制环境的一种执行器？  
+需要明确 Windows 路径和 WSL 路径的映射方式。
+Windows 控制环境的一种执行器（不是独立环境）：env_id 仍指逻辑环境，executor: wsl 指明在 Windows 上通过 WSL 执行。Windows ↔ WSL 路径映射在环境覆盖文件中声明（/mnt/c/... ↔ C:\...），由 path_map 字段处理。
+你可以当成是Win上的Linux虚拟机
+
+### C13
+
+环境资源字段是：
+
+- 所有环境必填；
+- 仅算力环境必填；
+- 检测不到时允许 `unknown`，但正式作业前必须补齐？
+
+建议第三种。
+接受第三种：环境资源字段所有环境均可缺省（unknown 允许），但算力环境正式作业前必须补齐（缺省时阻塞作业启动，标记 blocked/missing_information）
+
+### C14
+
+环境检测与用户声明冲突时，你回答“以检测结果为准并确认”。如果检测本身可能不可靠，是否改为：
+
+> 冲突时两者都不自动成为真值，记录 observed/declared 两套值并要求用户裁决。
+接受。冲突时两者都不自动成为真值，记录 observed（检测值）与 declared（用户声明）两套值，并要求用户裁决后写入 resolved 字段
+
+### C15
+
+临时文件清理与“删除不能预授权”冲突。请选择：
+
+- 所有删除都逐次确认；
+- 仅允许自动删除监督核心自己在专属 `.tmp/run-id/` 下创建的文件；
+- 允许按项目授权清理明确目录；
+- 永不自动清理。
+
+建议第二种，且清理前验证绝对路径仍位于专属临时目录。
+允许自动删除监督核心在专属 .tmp/run-id/ 下创建的文件；删除前校验绝对路径确实位于该专属目录内（字符串前缀 + realpath 双重校验）；其他删除一律逐次确认。清理动作写入 terminal.log
+
+---
+
+## D. 预算、费用和无人值守运行
+
+### D1
+
+需要支持哪些预算维度？
+
+- wall-clock；
+- 无人值守时间；
+- Agent continuation 次数；
+- token；
+- API 费用；
+- GPU/CPU 小时；
+- 存储；
+- 下载流量；
+- 并发作业数；
+- 单个作业最长时间。
+支持全部 10 个维度，但 v0.1 实际强制的优先级：wall-clock、Agent continuation 次数、无人值守时间、API 费用、GPU/CPU 小时、并发作业数。其余（token、存储、下载流量、单作业时长）作为字段保留、可配但非强制
+
+### D2
+
+预算设置在哪些层级？
+
+- 项目；
+- Module；
+- Event；
+- 单个远程作业。
+
+是否允许下层预算覆盖上层，但不能超过上层剩余额度？
+预算层级：项目 > Module > Event > 单个远程作业。允许下层覆盖上层（调低或调高），但任何层级不得超过上层剩余额度；覆盖写入预算变更记录
+
+### D3
+
+用户未填写预算时，你希望：
+
+- 明确确认“无限制”后才可冻结；
+- 使用建议值并确认；
+- 允许 `null`，表示监控但不限制。
+
+建议第一种，符合“禁止静默默认”。
+明确确认"无限制"后才可冻结。未填写预算 = 未决项，不进入生成阶段
+
+### D4
+
+每项预算是否区分：
+
+- `soft_limit`：提醒但继续；
+- `hard_limit`：停止启动新工作；
+- `emergency_limit`：进入 blocked/paused？
+要求三档均可配置
+
+### D5
+
+是否需要在 50%、80%、100% 时提醒？比例是否可配置？
+50%、80%、95%提醒，比例可配置
+
+### D6
+
+某些 Agent 框架无法读取 token 或费用数据。此时应：
+
+- 将该预算标记 `unobservable`；
+- 根据用户提供的外部计量；
+- 禁止宣称能够强制执行。
+
+是否同意？
+框架无法读取 token/费用时，将该预算标记 unobservable，禁止宣称能够强制执行；可结合用户提供的外部计量（如云账单 CSV）做事后核对。unobservable 预算只有提醒功能，不进入硬限制逻辑
+
+### D7
+
+“无人值守 24 小时”中的无人值守，从什么时刻计算？
+
+- 用户最后一次消息；
+- 用户最后一次批准；
+- 最后一次有效进展；
+- Agent 激活时间。
+
+建议使用“用户最后一次明确交互”，进展不重置无人值守计时。
+无人值守计时 = 用户最后一次明确交互（消息或批准）；进展不重置计时（防止长任务无限续跑）
+
+### D8
+
+到达无人值守上限时，已运行的远程作业怎么办？
+
+- 继续运行但停止启动新任务，仅保留只读监控；
+- 请求终止；
+- 立即停止监控；
+- 按项目配置。
+
+建议第一种，避免未经许可杀进程。
+到达无人值守上限时，已运行的远程作业继续运行，但停止启动新任务，仅保留只读监控；监控结果写入日志，用户回来后可决定续跑或终止
+
+### D9
+
+到达费用或算力硬上限时，正在运行的付费作业能否继续？如果不能，终止作业仍需再次请求用户批准吗？
+到达费用/算力硬上限：已运行的付费作业继续运行（避免未经许可杀进程）；但停止启动新作业。若用户选择终止，终止仍需单独批准（非预授权动作）。特殊情况：紧急终止（如费用失控）可自动执行但必须立即通知用户并记录——该例外需用户预先在权限矩阵中授权
+
+### D10
+
+你规定“付费 API 永远不能预授权”，那么费用预算只能用于告警，不能授权调用。是否确实如此？  
+或者你希望允许“明确项目预算内的逐次调用免重复确认”？
+维持"付费 API 永远不能预授权"，但允许预算内豁免：用户可在项目设计时明确"项目预算内的逐次 API 调用免重复确认"（写入 permissions.yaml 的 paid_api_within_budget: true 字段）。豁免仅当预算已冻结且费用可观测时生效。默认关闭
+
+### D11
+
+联网下载默认 100GB 与禁止静默默认冲突。是否改成“建议上限 100GB，必须用户确认”，而不是实际默认？
+用户主动暂停（reason_code: user_pause）与自动安全暂停（no_progress/budget_exhausted/unattended_timeout）共用 paused，用 reason_code 区分。
+
+### D12
+
+预算耗尽目前转 `paused`。你是否愿意把 `paused` 重新定义为：
+
+> 当前没有外部依赖，但由于用户意图、预算、无进展或时间限制而停止自动执行；需要用户 resume。
+
+这样用户主动暂停和自动安全暂停可以共用该状态。
+用户主动暂停（reason_code: user_pause）与自动安全暂停（no_progress/budget_exhausted/unattended_timeout）共用 paused，用 reason_code 区分。
+
+### D13
+
+预算变更是否必须走 Change Request，还是用户可以用 `supervised budget set` 创建轻量状态事件？
+轻量事件优先（supervised budget set 创建状态事件，追加到 whatwedo.md），不强制完整 CR 流程；但预算的层级结构或上限调整涉及冻结设计 → 走 CR。区分：运行时预算微调（自动记录）vs 设计预算变更（CR）
+
+---
+
+## E. 状态机与并发
+
+### E1
+
+`active → complete` 需要用户验收，因此建议增加 `review` 状态：
+
+```text
+active → review → complete
+```
+
+其中 Agent 可以进入 `review`，只有用户能进入 `complete`。是否接受？
+接受
+
+### E2
+
+`failed` 恢复时不应进入不存在的 `recovery` 状态。请选择：
+
+- `failed → ready`
+- `failed → active`
+- 新增 `recovering`
+- 根据修复是否需要执行决定进入 ready/active
+
+建议最后一种，不新增状态。
+接受最后一种
+
+### E3
+
+确认所有复合状态都改为主状态加 reason：
+
+```yaml
+state: blocked
+reason_code: heartbeat_failure
+reason: "..."
+```
+
+因此不再出现 `blocked_recovery`、`blocked_unknown`、`paused_network` 这类主状态，对吗？
+所有复合状态改为主状态 + reason_code + reason；不再出现 blocked_recovery、blocked_unknown、paused_network 等主状态。主状态 9 个：draft / ready / active / active_remote / review / paused / blocked / complete / failed / cancelled（+ cancelling 见 E7）
+
+### E4
+
+`reason_code` 是自由文本还是受控枚举？建议提供基本枚举并允许扩展：
+
+- `missing_information`
+- `missing_permission`
+- `environment_unavailable`
+- `network_unavailable`
+- `remote_state_unknown`
+- `state_corrupt`
+- `lock_conflict`
+- `no_progress`
+- `budget_exhausted`
+- `hook_failure`
+reason_code = 受控枚举 + 允许扩展。基础枚举：missing_information / missing_permission / environment_unavailable / network_unavailable / remote_state_unknown / state_corrupt / lock_conflict / no_progress / budget_exhausted / hook_failure / user_pause / user_cancel / awaiting_review / awaiting_approval。自定义 code 需带 x- 前缀并登记到项目的 extensions 段
+
+### E5
+
+无进展三轮自动 `paused`，是否和 D12 的新定义一致？或者应进入 `blocked/no_progress`？
+无进展三轮：进入 paused/no_progress（符合 D12 新定义——无外部依赖、因无进展停止、需用户 resume）。不进入 blocked（blocked 是"有外部依赖"，无进展不是外部依赖）
+
+### E6
+
+如果同时有远程作业运行和可执行的本地子任务，项目主状态应该是什么？
+
+- `active_remote`，但仍可执行本地工作；
+- `active`，远程作业只在 `remote_jobs` 中表达；
+- 只有“当前无本地工作、纯等待远程结果”时才使用 `active_remote`。
+
+建议第三种。
+只有"当前无本地工作、纯等待远程结果"时主状态才为 active_remote；远程作业存在但本地仍有可执行子任务时，主状态为 active，远程作业只在 remote_jobs 列表表达。
+
+### E7
+
+用户 cancel 时，如果远程作业尚未终止，是否需要增加暂态 `cancelling`？  
+否则项目可能已标为 cancelled，但昂贵作业仍在运行。
+新增暂态 cancelling（cancelled 之前的过渡态）：用户 cancel → cancelling（终止远程作业中）→ cancelled（确认全部终止后）。cancelling 期间禁止启动新工作；远程终止失败时停留 cancelling 并通知用户
+
+### E8
+
+请确认状态转换采用完整白名单，而不是代码中临时判断。是否要求每条转换声明：
+
+- 来源状态；
+- 目标状态；
+- 允许主体；
+- 必要条件；
+- 是否需用户批准；
+- 必须写入的证据；
+- Hook 行为？
+状态转换采用完整白名单（state_transitions.yaml 或 schema 内嵌），每条转换声明：来源状态、目标状态、允许主体（user/agent/hook/remote_monitor）、必要条件、是否需用户批准、必须写入的证据、Hook 行为。白名单外转换 = 校验失败
+
+### E9
+
+心跳进程死亡时不能主动更新状态。建议通过 `last_heartbeat_at` 检测：
+
+- SessionStart/Stop Hook 检测超时；
+- OS 调度器负责自动重启；
+- 下次任何 CLI 命令检测超时；
+- 不设置额外 watchdog。
+
+是否接受？
+通过 last_heartbeat_at 检测心跳死亡——SessionStart/Stop Hook 检测超时、OS 调度器负责自动重启、下次任何 CLI 命令检测超时；不设额外 watchdog 进程
+
+### E10
+
+后台心跳需要哪种安装方式？
+
+- Windows Task Scheduler；
+- Linux systemd user service；
+- macOS launchd；
+- 只提供前台命令，由用户自己管理。
+
+第一版需要实现前三种，还是先提供命令和安装模板？
+通过对话引导用户选择
+
+### E11
+
+本地文件锁无法阻止另一台机器同时写 Git。第一版是否明确采用：
+
+> 单写者协议；本地锁负责同机并发，跨机器只检测 Git divergence，检测到即 blocked，不实现分布式锁。
+
+这是我推荐的 v0.1 范围。
+接受
+
+### E12
+
+`monitor.yaml.lock_owner` 是持久锁还是有期限的 lease？建议字段包括：
+
+- owner；
+- session；
+- host logical ID；
+- acquired_at；
+- expires_at；
+- nonce。
+有期限 lease：字段包括 owner、session、host_logical_id、acquired_at、expires_at（默认 30 分钟）、nonce。续租由心跳完成；lease 过期后锁可被接管
+
+### E13
+
+锁超时后能否自动接管，还是必须用户确认？  
+自动接管可能覆盖一个仍在运行但暂时断网的 Agent。
+锁超时后自动接管（lease 过期 + 心跳超时 = 确认原持有者失活），但接管必须：
+1. 先检查远程 job 是否仍在运行（避免覆盖活着的 Agent）；
+2. 记录接管事件到 whatwedo.md；
+3. 原持有者恢复时检测 nonce 变化 → 标记 `lock_lost` 并重新同步。
+不接受"必须用户确认"——无人值守时无法确认会死锁。
+
+### E14
+
+用户批准的识别规则是什么？只接受明确文字，还是框架的 approval UI 也算？批准记录需要保存原文摘要和 session ID 吗？
+用户批准的识别规则：
+- 接受明确文字（"同意/批准/确认/可以/OK/yes/approve" 等）与框架 approval UI（Claude Code 的 Permission 提示、Codex 的确认）；
+- 拒绝暗示性同意（如沉默、表情、仅回复其他内容）；
+- 批准记录保存：原文摘要、session ID、时间戳、触发上下文（哪个动作被批准）。
+
+### E15
+
+Hook 自动切换状态时需要自动提交 `monitor.yaml`。如果 Git 提交失败，是：
+
+- 回滚状态文件；
+- 保留未提交状态并 blocked；
+- 写入 `.logs/runtime_state.yaml` 等人工恢复？
+Git 提交失败时的处理顺序：
+1.*回滚状态文件到提交前内容（`monitor.yaml` 由 CAS 写入，可回滚）；
+2. 保留未提交状态并置 `blocked/state_corrupt`（不静默丢失）；
+3. 同时写入 `.logs/runtime_state.yaml` 供人工恢复。
+先回滚（保证 Git 与磁盘一致），再 blocked 通知。
+
+---
+
+## F. 账本、Git 与产物
+
+### F1：Commit hash 自引用问题
+
+如果 `whatwedo.md` 记录随业务代码进入 commit `X`，记录内容不可能预先包含 `X` 的 hash，因为写入 hash 会再次改变 commit hash。
+
+建议改为：
+
+- 账本记录保存 `record_id`，`commit` 字段允许 `derived`；
+- 记录和业务结果进入同一个原子 commit；
+- 报告生成器通过 Git 历史确定“首次包含该 record ID 的 commit”；
+- `git.log` 在 commit 创建后记录真实 hash；
+- 后续状态转换记录可以引用前一个真实 commit。
+
+是否接受？这是保持“同一原子 commit”和“可获得 commit hash”同时成立的最稳方案。
+账本记录 commit: derived；记录与业务结果同进一个原子 commit；报告生成器用 Git 历史确定首次包含该 record ID 的 commit；git.log 在 commit 创建后写入真实 hash；后续状态转换记录引用真实 commit
+
+### F2
+
+`whatwedo.md` 虽然扩展名是 Markdown，但机器解析和哈希要求严格。建议每条记录采用：
+
+```markdown
+## R0001
+
+```json
+{canonical JSON object}
+```
+```
+
+是否接受“Markdown 容器 + canonical JSON record”？
+wwd的记录要有可读性，是最终产物之一
+
+### F3
+
+哈希链是否按以下规则计算？
+
+- UTF-8；
+- JSON key 排序；
+- 无多余空白；
+- 排除当前记录自己的 `record_hash`；
+- 包含 `previous_hash`；
+- SHA-256。
+UTF-8、JSON key 排序（canonical）、无多余空白（json.dumps(..., sort_keys=True, separators=(',', ':'))）、排除当前记录自己的 record_hash、包含 previous_hash、SHA-256
+
+### F4
+
+`record_id` 是全项目递增，还是每个 Module 独立递增？  
+建议全项目递增，便于唯一排序。
+全项目递增
+
+### F5
+
+你同时使用了 `artifacts/` 和 `.logs/artifacts/`。建议严格区分：
+
+- `.logs/artifacts/`：原始命令输出，忽略、可能敏感；
+- `artifacts/`：经过脱敏和验收的正式证据，Git 跟踪或进入正式制品库。
+
+是否同意？
+同意
+
+### F6
+
+若秘密误入受 Git 跟踪的 `whatwedo.md`、`monitor.yaml` 或正式产物，仅修改当前文件不能删除 Git 历史。是否需要单独的安全事故流程，包括：
+
+- 立即暂停；
+- 吊销秘密；
+- 用户批准历史重写；
+- 强制推送的特殊批准；
+- 通知协作者重新同步？
+不需要，确保此事件不会发生，如果发生必须是用户主动触发，此时按照上述流程进行即可
+
+### F7
+
+日志轮转并 gzip 后，是否也需要继续哈希链？如何证明轮转前后的连续性？
+轮转时对最后一个完整块做哈希并写入下一个块的 previous_hash（链不断）；gzip 后的旧文件保留（不删除），轮转事件本身追加到新文件开头。链的连续性 = 新旧文件通过轮转记录衔接
+
+### F8
+
+安装 manifest 如果只放在 `.logs/`，换机器会丢失。建议：
+
+- 脱敏后的 `hooks/install_manifest.json` 受 Git 跟踪；
+- 用户级 registry 保存实际安装路径；
+- `.logs/git.log` 保存完整本地动作。
+
+是否接受？
+接受
+
+### F9
+
+多环境项目若没有自动 push 授权，另一台机器无法看到最新 `monitor.yaml`。是否要求：
+
+- 多环境项目必须预授权状态提交的 push；
+- 不预授权时明确声明只能在当前机器恢复；
+- 使用独立状态远端而非 Git。
+
+建议第二种作为默认，第一种由用户确认。
+多环境之间使用同一个git远程账号，确保各个环境都能拿到最新push（需要转移时许可）
+
+### F10
+
+`monitor.yaml` 状态提交是否使用独立提交：
+
+```text
+EV-003 STATE: active -> review
+```
+
+还是可以和刚完成的业务子任务提交合并？
+状态提交使用独立提交：EV-003 STATE: active -> review（不含业务代码变更），避免状态与业务纠缠、便于回滚与审计；业务子任务提交按 N167 独立
+
+### F11
+
+HTML 日志阅读器是否是 v0.1 必需交付？  
+建议第一版只实现 `supervised logs --pretty`，HTML 放到后续版本，降低初版范围。
+接受
+
+### F12
+
+`check_hardcode.py` 面向所有语言很难可靠。第一版扫描范围是什么？
+
+- Python、YAML、JSON、Shell；
+- 项目声明语言；
+- 仅正则最佳努力并产生警告；
+- 检出即阻塞。
+
+建议“项目声明语言 + 可配置规则”，默认警告；研究参数和绝对路径命中高置信规则时才阻塞。
+check_hardcode.py 扫描项目声明语言（project_design.yaml 的 languages 字段）+ 可配置规则；默认警告；研究参数与绝对路径命中高置信规则时才阻塞。正则尽力而为，不宣称覆盖所有语言
+
+---
+
+## G. Skill、CLI 与仓库结构
+
+### G1
+
+因为所有核心文件都是 YAML，PyYAML 实际上不能是可选依赖。请选择：
+
+- PyYAML 成为必需依赖；
+- 配置改成 JSON；
+- 限制 YAML 为 JSON 子集并用 `json` 解析；
+- 自己实现 YAML 解析器。
+
+建议把 PyYAML 设为唯一必需第三方依赖。
+接受
+
+### G2
+
+是否接受把独立仓库分为：
+
+```text
+build-supervised-project/
+├── README.md
+├── CHANGELOG.md
+├── LICENSE
+├── pyproject.toml
+├── src/supervised_project/
+├── tests/
+└── skill/
+    └── build-supervised-project/
+        ├── SKILL.md
+        ├── agents/openai.yaml
+        ├── scripts/
+        ├── references/
+        └── assets/
+```
+
+这样 README、CHANGELOG 和开发文档位于仓库层，不污染 Skill 文件夹，符合 Skill 规范。
+接受
+
+### G3
+
+你要求的模板目录是否放在：
+
+```text
+skill/build-supervised-project/assets/templates/
+```
+
+而不是 Skill 顶层 `templates/`？
+对
+
+### G4
+
+`supervised` 全局命令希望如何安装？
+
+- `pipx install .`
+- `uv tool install .`
+- 项目虚拟环境安装；
+- 同时支持 pipx 和 uv tool。
+supervised 全局命令：同时支持 pipx 与 uv tool（pyproject.toml 声明 [project.scripts] supervised = ...，两者均可用同一包安装）；项目虚拟环境安装作为备选
+
+### G5
+
+跨平台 registry 路径是否采用：
+
+- Windows：`%LOCALAPPDATA%\supervised-project\registry.json`
+- Linux：`$XDG_CONFIG_HOME/supervised-project/registry.json`
+- macOS：`~/Library/Application Support/supervised-project/registry.json`
+
+还是统一使用 `~/.config/supervised-project/`？
+采用第一种方案
+
+### G6
+
+请澄清“Claude Code/Desktop”：
+
+- Claude Code CLI；
+- Claude Desktop 应用；
+- Claude Desktop 中调用的本地工具；
+- 三者都要？
+
+它们的可用事件和安装方式可能不同，不能视为一个适配器。
+都要，申明字段，在讨论时和用户确定方法
+
+### G7
+
+请给出第一版测试时使用的具体版本：
+
+- Codex Desktop；
+- Codex CLI；
+- Claude Code；
+- Claude Desktop；
+- Cline；
+- Roo Code；
+- VS Code。
+
+若你不知道，可以允许我在实现前只查官方文档并生成版本基线。
+允许
+
+### G8
+
+macOS 是 v0.1 发布门槛，还是组员测试阶段的候选平台？你上一轮的“真实测试 Linux、Windows”与“Mac 组员测试”需要区分。
+组员测试阶段的候选平台
+
+### G9
+
+第一版对现有 PTMv2 的处理范围是什么？
+
+- 只用作需求和测试案例；
+- 生成迁移报告；
+- 在隔离副本试迁移；
+- 最终直接迁移真实 PTMv2。
+
+建议前三步完成后，再单独请求真实迁移批准。
+meta skill与PTMv2无关
+
+### G10
+
+最终第一次交付的可审阅目录希望保存到哪里？目前尚未指定独立仓库路径。
+需要与用户讨论
+
+---
+
+你可以把回答保存为 `QA2.txt`，按 `A1…G10` 编号回答。最优先的是：A1–A11、C1–C15、D1–D13、E1–E15、F1 和 G1；这些决定 schema、状态机和运行时能否真正实现。

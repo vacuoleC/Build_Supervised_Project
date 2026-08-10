@@ -1,0 +1,75 @@
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+approval_record_schema: ../schemas/approval-record.schema.json
+
+policies:
+  - type: none
+    record_required: false
+    reusable_default: false
+    allowed_actions: []
+    binding_rules:
+      - Only a catalog transition explicitly marked none may omit approval.
+    expiry_rule: Not applicable because no approval record exists.
+    consumption_rule: No approval use is consumed.
+
+  - type: explicit
+    record_required: true
+    reusable_default: false
+    allowed_actions:
+      - freeze_candidate
+      - activate_project
+      - final_acceptance
+      - resume_project
+      - confirm_blocker_resolution
+      - cancel_project
+    binding_rules:
+      - Bind project_uid, lifecycle_epoch, action, subject_uid, and subject_hash.
+      - A subject hash change invalidates the approval.
+      - The issuer must be an authenticated user.
+    expiry_rule: expires_at may be null; revocation and subject mismatch always invalidate.
+    consumption_rule: Default max_uses is one and consumption joins the target mutation transaction.
+
+  - type: preauthorized
+    record_required: true
+    reusable_default: false
+    allowed_actions:
+      - scheduled_resume
+    binding_rules:
+      - Bind project_uid, lifecycle_epoch, allowed actions, scope, expiry, and max_uses.
+      - The hook requester may act only inside the approved scope.
+    expiry_rule: expires_at is mandatory and must be checked at transaction preparation and commit.
+    consumption_rule: Every use increments used_count atomically with monitor mutation and ledger append.
+
+  - type: user-directive
+    record_required: true
+    reusable_default: false
+    allowed_actions:
+      - request_review
+      - request_rework
+      - pause_project
+    binding_rules:
+      - Materialize the user instruction as a directive_record ledger event.
+      - The approval event references the directive record ID and binds its hash.
+    expiry_rule: The directive is valid only for the bound action and current subject hash.
+    consumption_rule: A directive approval is single-use and consumed in the target transaction.
+
+  - type: cr-bound
+    record_required: true
+    reusable_default: false
+    allowed_actions:
+      - apply_change_request
+      - replace_managed_artifact
+      - change_required_capabilities
+    binding_rules:
+      - Bind change_request_id and the approved candidate_manifest_hash.
+      - Any generated, frozen, or validation change invalidates the approval.
+    expiry_rule: Revocation, expiry, CR revision change, or candidate hash change invalidates.
+    consumption_rule: Consume only when the approved CR transaction commits.
+
+atomicity_rule:
+  shared_transaction_id: true
+  joined_operations:
+    - approval_consumption
+    - monitor_mutation
+    - ledger_append
+  partial_consumption_forbidden: true

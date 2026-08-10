@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/guard-registry.schema.json",
+  "title": "Versioned guard registry",
+  "type": "object",
+  "required": ["schema_version", "catalog_version", "guard_result_schema", "guards"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "catalog_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "guard_result_schema": {"const": "../schemas/guard-result.schema.json"},
+    "guards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/guard"}
+    }
+  },
+  "$defs": {
+    "guard": {
+      "type": "object",
+      "required": ["id", "kind", "purpose", "evaluator", "parameters_schema", "default_on_failure", "indeterminate_effect", "evidence_policy"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^G-[A-Z0-9-]+$"},
+        "kind": {"enum": ["runtime", "validator", "attestation"]},
+        "purpose": {"type": "string", "minLength": 1},
+        "evaluator": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]+$"},
+        "parameters_schema": {"type": "object", "required": ["type", "properties", "additionalProperties"]},
+        "default_on_failure": {"enum": ["deny", "block", "failsafe"]},
+        "indeterminate_effect": {"const": "use_default_on_failure"},
+        "evidence_policy": {
+          "type": "object",
+          "required": ["minimum_refs", "accepted_types"],
+          "properties": {
+            "minimum_refs": {"type": "integer", "minimum": 0},
+            "accepted_types": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"enum": ["runtime_fact", "validator_report", "attestation", "approval_record", "ledger_record", "artifact"]}
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

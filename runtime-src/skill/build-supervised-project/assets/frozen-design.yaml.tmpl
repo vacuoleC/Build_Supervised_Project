@@ -1,0 +1,115 @@
+schema_version: "0.1.0"
+project_uid: "<uuid-v4>"
+project_id: "<human-readable-project-id>"
+project_slug: "<path-safe-project-slug>"
+project_design_revision: 1
+controller_revision: 1
+root_goal: "<approved-root-goal>"
+final_acceptance:
+  - "<deterministic-final-criterion>"
+inputs:
+  - input_id: "<input-id>"
+    path_or_reference: "<relative-path-or-external-reference>"
+    format: "<format>"
+    scale: "<size-or-cardinality>"
+    schema: "<schema-reference-or-none>"
+    provenance: "<source>"
+    license: "<license-or-terms>"
+    version: "<version>"
+    sha256: "<lowercase-sha256-or-runtime-verification>"
+    # 布尔字面量：true / false（不带引号）
+    read_only: true
+    sensitivity: "<public|internal|restricted|confidential>"
+deliverables:
+  - deliverable_uid: "<uuid-v4>"
+    format: "<format>"
+    target_path: "<project-relative-path>"
+    # 布尔字面量：true / false（不带引号）
+    required: true
+    acceptance_criteria:
+      - "<deterministic-criterion>"
+    validators:
+      - "<validator-id-and-version>"
+    review_policy: "<review-rule>"
+    evidence_requirements:
+      - "<evidence-kind>"
+environments:
+  - environment_id: "<environment-id>"
+    environment_type: "<control|persistence|compute|data|publish>"
+    os: "<operating-system>"
+    shell: "<shell>"
+    host_alias: "<logical-host-name>"
+    connection_method: "<local|ssh|slurm|container|wsl|other>"
+    project_path: "<relative-path-or-local-mapping-reference>"
+    writable_paths: []
+    interpreter: "<interpreter-and-version>"
+    environment_manager: "<conda|uv|venv|container|wsl|other>"
+    resources: {cpu: "<limit>", gpu: "<limit>", memory: "<limit>", disk: "<limit>"}
+    responsibility: "<environment-responsibility>"
+    data_retention_policy: "<retention-rule>"
+    path_mappings: []
+    credential_references: []
+    network_policy_ref: network_permissions
+network_permissions:
+  literature_and_web_search: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  public_data_download: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  free_api: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  paid_api: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  dependency_installation: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  private_remote_service: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  project_data_upload: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+  remote_compute_start: {allowed_scope: [], data_level: "<level>", approval_rule: "<rule>"}
+permissions:
+  filesystem: []
+  commands: []
+  dependency_changes: []
+  external_side_effects: []
+budgets:
+  time: "<limit-and-thresholds>"
+  attempts: "<limit-and-thresholds>"
+  tokens: "<limit-and-thresholds>"
+  money: "<limit-currency-and-thresholds>"
+  storage: "<limit-and-thresholds>"
+  compute: "<limit-and-thresholds>"
+  network: "<limit-and-thresholds>"
+governance:
+  review_rules: []
+  pause_rules: []
+  cancellation_rules: []
+  recovery_rules: []
+  change_request_rules: []
+modules:
+  - module_id: "<module-id>"
+    module_uid: "<uuid-v4>"
+    goal: "<module-goal>"
+    acceptance_criteria:
+      - "<module-criterion>"
+    dependencies: []
+    environment_ids: []
+    deliverable_uids: []
+    permission_scope: []
+    budget_scope: []
+    events:
+      - event_id: "<event-id>"
+        goal: "<event-goal>"
+        inputs: []
+        outputs: []
+        acceptance_criteria: []
+        dependencies: []
+        split_rule: "<approved-split-rule>"
+        first_wave_subtasks:
+          - subtask_id: "<subtask-id>"
+            action: "<executable-action>"
+            acceptance_criteria: []
+framework_adapters:
+  - adapter_id: "<codex|claude-code|cline-sdk|cline-ide|roo-code>"
+    # 布尔字面量：true / false（不带引号）
+    required: true
+    # 仅使用 9 项正式能力键（见 SKILL.md 表格），不要写自然语言描述：
+    # project_discovery / startup_context / stop_interception / auto_continue /
+    # pre_compact_checkpoint / post_compact_recovery / tool_pre_guard /
+    # tool_post_observe / session_end_observe
+    required_capabilities:
+      - "<formal-capability-key>"
+unresolved_non_blocking_items: []
+domain_designs: {}

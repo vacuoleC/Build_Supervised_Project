@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/attestation.schema.json",
+  "title": "Evidence-bound semantic attestation",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "attestation_id",
+    "project_uid",
+    "lifecycle_epoch",
+    "claim",
+    "subject_type",
+    "subject_uid",
+    "subject_hash",
+    "attestor",
+    "evidence_refs",
+    "validator_refs",
+    "issued_at",
+    "expires_at"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "attestation_id": {"$ref": "#/$defs/uuid"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "lifecycle_epoch": {"type": "integer", "minimum": 1},
+    "claim": {
+      "oneOf": [
+        {
+          "enum": [
+            "local_work_remains",
+            "review_entry_allowed",
+            "complete_acceptance_satisfied",
+            "rework_scope_valid",
+            "cancellation_incomplete",
+            "no_safe_alternative"
+          ]
+        },
+        {"type": "string", "pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"}
+      ]
+    },
+    "subject_type": {"enum": ["project", "transition", "work_item", "candidate", "change_request"]},
+    "subject_uid": {"$ref": "#/$defs/uuid"},
+    "subject_hash": {"$ref": "#/$defs/sha256"},
+    "attestor": {
+      "type": "object",
+      "required": ["role", "id", "implementation", "version"],
+      "properties": {
+        "role": {"enum": ["user", "controller", "domain_skill", "remote_monitor"]},
+        "id": {"type": "string", "minLength": 1},
+        "implementation": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "evidence_refs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "validator_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "issued_at": {"$ref": "#/$defs/timestamp"},
+    "expires_at": {"oneOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"claim": {"const": "no_safe_alternative"}}, "required": ["claim"]},
+      "then": {
+        "properties": {
+          "attestor": {
+            "properties": {"role": {"enum": ["user", "controller", "domain_skill"]}}
+          },
+          "validator_refs": {"minItems": 1}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "unevaluatedProperties": false
+}

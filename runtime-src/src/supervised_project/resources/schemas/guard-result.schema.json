@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/guard-result.schema.json",
+  "title": "Nine-field guard evaluation result",
+  "type": "object",
+  "required": [
+    "guard_id",
+    "guard_registry_version",
+    "kind",
+    "result",
+    "evaluated_at",
+    "evaluator",
+    "subject_hash",
+    "evidence_refs",
+    "details_code"
+  ],
+  "properties": {
+    "guard_id": {"type": "string", "pattern": "^G-[A-Z0-9-]+$"},
+    "guard_registry_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "kind": {"enum": ["runtime", "validator", "attestation"]},
+    "result": {"enum": ["pass", "fail", "indeterminate"]},
+    "evaluated_at": {"type": "string", "format": "date-time"},
+    "evaluator": {
+      "type": "object",
+      "required": ["id", "implementation", "version"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "implementation": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "subject_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "evidence_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "details_code": {"type": "string", "pattern": "^(?:[a-z][a-z0-9_]*|x-[a-z0-9]+-[a-z0-9-]+)$"}
+  },
+  "additionalProperties": false
+}

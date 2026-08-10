@@ -1,0 +1,28 @@
+approval_id: 99999999-9999-4999-8999-999999999999
+project_uid: 11111111-1111-4111-8111-111111111111
+lifecycle_epoch: 1
+policy_type: explicit
+action: freeze_candidate
+subject_type: candidate
+subject_uid: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+subject_hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+scope:
+  project_uid: 11111111-1111-4111-8111-111111111111
+  lifecycle_epoch: 1
+  actions: [freeze_candidate]
+  work_item_uids: []
+  path_prefixes: []
+  change_request_id: null
+  candidate_manifest_hash: null
+issued_by:
+  actor_type: user
+  actor_id: local-user
+  authenticated_by: host-session
+issued_at: "2026-08-05T00:00:00Z"
+expires_at: null
+max_uses: 1
+used_count: 0
+reusable: false
+revoked_at: null
+evidence_refs:
+  - evidence/candidate-review.txt

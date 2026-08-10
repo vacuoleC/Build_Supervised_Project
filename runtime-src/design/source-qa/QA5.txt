@@ -1,0 +1,195 @@
+# QA5 参考回答：六点校准 + 项目级状态机
+
+
+## C 组：六点校准
+
+**C1** 同意三分段：
+- 冻结时：`project_uid` 写入 `project_design.yaml`、Controller manifest、生成报告、**候选 registry entry**（不入本机 registry）；
+- install 时：经批准后写入本机全局 registry（项目根 ↔ project_uid 映射）；
+- generate-only 模式**绝不修改本机 registry**。
+
+**C2** 选 **A**：`references/user-extensions.yaml`（唯一有效结构化扩展）+ `references/user-notes.md`（仅供人读，非控制指令）。YAML 白名单 schema：
+
+```yaml
+terminology: []              # 术语表
+operational_preferences: []  # 操作偏好
+explanatory_notes: []        # 数据引用，不能提升为指令
+```
+
+B（frontmatter）可接受但解析器需处理 Markdown；C 无法结构性保证。选 A。
+
+**C3** 同意拆两类：
+- **立即解析专业能力**（不先试三次）：mandatory 声明、高风险领域、特定格式/Framework 强制、设计要求专业验证；
+- **先通用能力**：低风险、设计未要求专用 Skill、有确定性验证；连续 N 次（默认 3，可配）不同合理方案仍未通过验证 → 询问专业 Skill。
+
+`domain-expertise` 表达方式同意（`capability: biology.sequence-analysis / kind: domain-expertise / required: true / risk: high`）。
+
+**C4** 同意替换"失败不计费"：
+
+| 规则 | 值 |
+|---|---|
+| 每次尝试 | `attempt_count += 1`（无论成败） |
+| 费用判定 | 由账单/response usage/receipt 决定 |
+| 无法立即确认 | `charge_status: unknown`，保守占用预算 |
+| 确认后 | 更新为 `billed` / `not_billed` |
+| 连续失败达阈值 | circuit breaker 打开 → `blocked/repeated_external_failure` |
+| 重试约束 | 同时受 `max_attempts` + 预算约束 |
+
+**C5** 同意：人工账本注释改到 `artifacts/ledger/annotations.md`（Git 跟踪、按 `record_id` 关联、永不作 Controller 指令）。避免与控制器知识包混同。
+
+**C6** 同意隔离：
+- 内部预算（时间/存储/任务次数）：用户批准后直接调整；
+- 外部付费预算：**不能超过现有 `expenditure_approval`**，超限必须新 approval；
+- 降低额度可直接执行，但不破坏已提交的不可撤销任务（保护已批准的工作）。
+
+## S 组：项目级状态机
+
+**S1** 同意彻底分离：11 状态 = **项目级执行门控**；Module/Event/Subtask 有独立工作项状态。普通 Event 完成 → 写完成记录 → 选下一个 Event → 项目保持 `active`，**不自动进 review**。状态机双层（见文末素材）。
+
+**S2** 同意 review 入口限定五个：设计声明的人工审查 checkpoint、高风险产出待批、CR 候选待审、全部工作完成待最终验收、用户显式要求。无审查门的普通完成不进入。
+
+**S3** 同意 review 严格语义：展示状态/证据/摘要；执行用户明确指定的返工；不开新 Event；不推进其他 Module；`review → complete` 仅限最终验收；审查通过仍有工作 → 转回 `active`。
+
+**S4** 同意三字段分离：
+
+```
+initiator: user | agent | hook | remote_monitor
+executor: supervised-runtime | controller | hook
+approval_id: null | AP-...
+```
+
+例：`ready → active`，initiator=user，executor=supervised-runtime，approval_id=激活批准。
+
+**S5** 选 **A**，并补一处实现细节：**候选区 = `.supervised-candidates/`（Git-ignored）**——draft 状态、候选 monitor.yaml、控制器候选、生成报告都放这里；Hook 不识别不唤醒；用户批准冻结后，实例化为正式文件（monitor.yaml 首次出现即为 `ready`）并创建初始化 commit（QA3 D8）。draft 取消 = 丢弃候选区。
+
+**S6** 同意区分：
+- `state_transition`：状态真的改变，受 `state_transitions.yaml` 矩阵约束；
+- `state_update`：状态不变，只更新 reason_code / current pointer / heartbeat / remote_jobs 等，受独立 schema 约束（含"哪个 reason_code 允许在哪个状态"的校验）。
+
+否则 `awaiting_hook_installation → installation_complete`（同为 ready）会被矩阵误判为非法转换。
+
+**S7** 同意记录 `blocked_from` + `resume_target`，替换单一 `blocked → ready`：
+
+| 被阻塞时状态 | 解除后 |
+|---|---|
+| ready | ready |
+| active / active_remote | paused（用户再 resume） |
+| review | review |
+| cancelling | cancelling |
+| 永不自动恢复到执行态 | |
+
+**S8** 同意：`user_pause` / `no_progress` / `unattended_timeout` 必须用户恢复；`scheduled` 仅当原计划含**已批准恢复时间**时 Hook 可自动恢复；无预批准恢复计划 → 仍需用户 resume。
+
+**S9** 接受新定义（**此条修订 QA2 E6**）：`active_remote` = 至少一个受监管远程作业处于 submitted/running，Controller 仍可推进不依赖该远程结果的安全本地工作。转换：
+- 提交第一个远程作业 → `active_remote`；
+- 最后一个远程作业结束且仍有本地工作 → `active`；
+- 到达审查门 → `review`；
+- 远程基础设施故障且无安全替代 → `blocked`。
+
+旧定义（纯等待才 active_remote）废弃；不做"禁止同时本地工作"的约束。
+
+**S10** 同意：remote monitor 可更新 `remote_jobs[]`；确定性基础设施故障时**申请** `active_remote → blocked`（申请 = 记录意图，由 runtime 校验执行）；作业成功只写完成事件并唤醒 Controller；review 或下一 Event 由 Controller 判断。
+
+**S11** 同意三条件任一才允许带远程作业暂停：作业已取消 / 有独立 monitor 继续监管 / 用户明确批准"项目暂停但远程继续"。否则保持 `active_remote`。
+
+**S12** 同意扩大取消入口：draft / ready / active / active_remote / review / paused / blocked / failed 均可取消；draft 取消 = 丢弃候选区；complete / cancelled 不允许同一 lifecycle epoch 内取消。
+
+**S13** 同意 `cancelling → cancelled` 五条件：本地可控进程已停止、远程作业已终止或用户批准标记 orphaned、lease 已释放、未完成副作用已记录、cancellation report 已写入账本。无法完成 → `cancelling → blocked/cancellation_incomplete`，`resume_target: cancelling`，不伪装 cancelled。
+
+**S14** 同意（**此条修订 QA2 E2**）：`failed` = 当前设计与权限范围内无安全可验证恢复路径，但历史保留、可通过修复或 CR 恢复。active 和 active_remote 都可进入；failed 中只允许诊断/修复/CR/取消；修复验证通过 → 先到 `paused` 或 `ready`，**不允许 `failed → active` 自动直达执行态**（用户 resume 后才执行）。
+
+**S15** 同意：monitor 合法 → Hook 经 runtime 执行合法 `... → blocked`；monitor 缺失/损坏/schema 非法 → Hook **只创建 failsafe latch + 诊断记录**，对外显示 `effective_state: blocked` 但不声称 `monitor.state` 已转换；repair 后重建 monitor 并记录恢复转换。
+
+**S16** 同意缩小 `→ blocked` 源集：ready / active / active_remote / review / paused / failed / cancelling 可进入；**draft 由 Meta Skill 管理，不接受运行期 Hook 转换**；complete / cancelled 只产生告警，不改当前 epoch 终态。
+
+**S17** 选 **A**：CR 候选处于 draft（候选区）；批准冻结后新 epoch 从 ready 开始。旧 epoch 的 complete/cancelled 永不修改。
+
+**S18** 同意守卫：
+- install：允许 ready / paused / review；完整性修复时允许特定 blocked；
+- repair：不得存在 live execution lease；
+- uninstall：不得处于 active / active_remote / cancelling，不得有未处置远程作业；
+- install/uninstall 不自动激活；
+- 操作完成通常用 state_update，不改变项目状态。
+
+---
+
+## 状态机正式化素材（供组合 state_transitions.yaml）
+
+### 1. 项目级状态（11，S1 起固定）
+
+```
+draft(候选区) / ready / active / active_remote / review /
+paused / blocked / failed / cancelling / cancelled / complete
+```
+
+### 2. 工作项状态（S1 要求独立，建议草案）
+
+| 工作项 | 状态集 |
+|---|---|
+| Module | `not_started / active / blocked / paused / complete / superseded` |
+| Event | `not_started / queued / active / paused / blocked / skipped_with_evidence / complete / cancelled` |
+| Subtask | `not_started / active / paused / blocked / complete / failed / cancelled` |
+
+工作项状态转换无需 approval（Controller 自决），仅受事件树结构约束（父未完成子不可完成等）。
+
+### 3. reason_code 全枚举（C/S 组累积）
+
+```
+missing_information / missing_permission / environment_unavailable /
+network_unavailable / remote_state_unknown / state_corrupt / lock_conflict /
+no_progress / budget_exhausted / hook_failure / user_pause / scheduled /
+unattended_timeout / user_cancel / awaiting_hook_installation /
+installation_complete / awaiting_activation / controller_integrity_mismatch /
+host_model_quota_exhausted / session_interrupted / repeated_external_failure /
+cancellation_incomplete / missing_capability / awaiting_review /
+awaiting_approval / remote_infrastructure_failure / rework_requested
+```
+
+（自定义 `x-` 前缀扩展，登记到 extensions 段。）
+
+### 4. actor / executor
+
+```
+initiator: user | agent | hook | remote_monitor
+executor: supervised-runtime | controller | hook | meta-skill
+```
+
+### 5. 项目级转换表（含 guard / approval）
+
+| from | to | initiator | 需批准 | guard |
+|---|---|---|---|---|
+| draft | ready | user | 冻结批准 | 候选已冻结；初始化 commit 已建 |
+| ready | active | user | 激活批准 | 无 live lease；完整性通过 |
+| active | active_remote | agent | 否 | 至少一个远程作业 submitted/running |
+| active_remote | active | agent | 否 | 最后一个远程作业结束且仍有本地工作 |
+| active / active_remote | review | agent | 否 | 命中 S2 五条件之一 |
+| review | complete | user | 验收批准 | 最终验收；所有事件 complete |
+| review | active | user | 否（返工指令） | 用户指明问题；有剩余工作 |
+| active / active_remote | paused | user / agent | 否（自动+记录） | S8 条件；带远程作业时需 S11 任一条件 |
+| paused | active | user | resume 批准 | 无外部依赖 |
+| active / active_remote | blocked | agent / remote_monitor | 否（自动+记录） | 缺外部资源（S16 源集） |
+| ready / review / paused / failed / cancelling | blocked | agent / hook | 否（自动+记录） | S16 源集；hook 仅经 runtime |
+| blocked | ready / paused / review / cancelling | user / agent | 解除确认 | 按 S7 resume_target；永不直达执行态 |
+| active / active_remote | cancelling | user | cancel 批准 | 取消入口（S12） |
+| cancelling | cancelled | agent | 否 | S13 五条件全满足 |
+| cancelling | blocked | agent | 否 | cancellation_incomplete，resume_target=cancelling |
+| active / active_remote | failed | agent | 否（自动+记录） | 无安全可验证恢复路径 |
+| failed | paused / ready | user / agent | 修复验证通过 | 不允许直达 active（S14） |
+| ready / active / active_remote / review / paused / blocked / failed | cancelled | user | cancel 批准 | S12 入口；complete/cancelled 除外 |
+| any(non-terminal) | blocked | hook | 否 | 仅经 failsafe latch 路径（S15，monitor 非法时） |
+
+### 6. state_update 约束（S6）
+
+独立 schema，校验字段：reason_code 合法于当前状态（如 `installation_complete` 仅 ready）、current pointer 存在性、heartbeat 单调性、`remote_jobs[]` 更新权限（S10）。
+
+---
+
+## 旧回答修订汇总（进入决策账本）
+
+| 旧决策 | 修订 |
+|---|---|
+| QA2 E6：纯等待才 active_remote | QA5 S9：有远程作业 running 即 active_remote，仍可做安全本地工作 |
+| QA2 E2：failed→active（修复需执行） | QA5 S14：failed 后一律先到 paused/ready，用户 resume 才执行 |
+| QA2 D12：budget_exhausted→paused | QA4 #30：→ blocked（上一轮已定，本轮重申） |
+| QA3 G3：Markdown 容器账本 | QA4 #15：JSONL 权威 + md 生成视图（已定） |
+| QA4 #24：连续 N 次失败才问 | QA5 C3：按触发条件拆两类 |

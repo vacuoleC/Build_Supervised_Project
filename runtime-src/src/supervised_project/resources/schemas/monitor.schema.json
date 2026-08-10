@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/monitor.schema.json",
+  "title": "Shared supervised project monitor",
+  "description": "Low-frequency, clone-shared semantic state. Leases, heartbeats, installation state, and locally computed integrity are deliberately excluded.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_uid",
+    "lifecycle_epoch",
+    "project_design_revision",
+    "controller_revision",
+    "monitor_revision",
+    "state",
+    "state_reason_code",
+    "state_context",
+    "last_transition",
+    "last_transaction_id",
+    "last_committed_lease_id",
+    "ledger_head",
+    "focus",
+    "in_flight_work_items",
+    "remote_jobs",
+    "blockers",
+    "review_item_uids",
+    "expected_controller_manifest_hash",
+    "last_writer_workspace_instance_id",
+    "budget_status",
+    "updated_at",
+    "extensions"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "lifecycle_epoch": {"type": "integer", "minimum": 1},
+    "project_design_revision": {"type": "integer", "minimum": 1},
+    "controller_revision": {"type": "integer", "minimum": 1},
+    "monitor_revision": {"type": "integer", "minimum": 0},
+    "state": {"$ref": "#/$defs/monitor_state"},
+    "state_reason_code": {"$ref": "#/$defs/state_reason_code"},
+    "state_context": {
+      "type": "object",
+      "required": ["blocked_from", "resume_target", "failed_from", "recovery_target"],
+      "properties": {
+        "blocked_from": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+        "resume_target": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+        "failed_from": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+        "recovery_target": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "last_transition": {
+      "type": "object",
+      "required": ["transition_id", "from", "to", "transition_reason_code", "transaction_id", "occurred_at"],
+      "properties": {
+        "transition_id": {"type": "string", "pattern": "^TR-[0-9]{3}$"},
+        "from": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+        "to": {"$ref": "#/$defs/monitor_state"},
+        "transition_reason_code": {"$ref": "#/$defs/transition_reason_code"},
+        "transaction_id": {"$ref": "#/$defs/uuid"},
+        "occurred_at": {"$ref": "#/$defs/timestamp"}
+      },
+      "additionalProperties": false
+    },
+    "last_transaction_id": {"$ref": "#/$defs/uuid"},
+    "last_committed_lease_id": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "ledger_head": {
+      "type": "object",
+      "required": ["lifecycle_epoch", "sequence", "record_id", "record_hash"],
+      "properties": {
+        "lifecycle_epoch": {"type": "integer", "minimum": 1},
+        "sequence": {"type": "integer", "minimum": 1},
+        "record_id": {"$ref": "#/$defs/uuid"},
+        "record_hash": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "focus": {
+      "type": "object",
+      "required": ["module_uid", "event_uid", "subtask_uid"],
+      "properties": {
+        "module_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+        "event_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+        "subtask_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "in_flight_work_items": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["work_item_uid", "work_item_type", "observed_state", "owner_workspace_instance_id"],
+        "properties": {
+          "work_item_uid": {"$ref": "#/$defs/uuid"},
+          "work_item_type": {"enum": ["module", "event", "subtask"]},
+          "observed_state": {"enum": ["queued", "active", "awaiting_review", "paused", "blocked"]},
+          "owner_workspace_instance_id": {"$ref": "#/$defs/uuid"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "remote_jobs": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/remote_job"}
+    },
+    "blockers": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/blocker"}
+    },
+    "review_item_uids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/uuid"}
+    },
+    "expected_controller_manifest_hash": {"$ref": "#/$defs/sha256"},
+    "last_writer_workspace_instance_id": {"$ref": "#/$defs/uuid"},
+    "budget_status": {
+      "type": "object",
+      "required": ["enforcement", "status", "limits", "consumed", "checked_at"],
+      "properties": {
+        "enforcement": {"enum": ["disabled", "advisory", "hard"]},
+        "status": {"enum": ["not_configured", "within_limit", "near_limit", "exhausted", "indeterminate"]},
+        "limits": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+        "consumed": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+        "checked_at": {"oneOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "updated_at": {"$ref": "#/$defs/timestamp"},
+    "extensions": {
+      "type": "object",
+      "propertyNames": {"pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["schema_id", "base_reason_code", "value"],
+        "properties": {
+          "schema_id": {"type": "string", "format": "uri-reference"},
+          "base_reason_code": {"$ref": "#/$defs/standard_state_reason_code"},
+          "value": {}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"state": {"const": "blocked"}}, "required": ["state"]},
+      "then": {
+        "properties": {
+          "state_context": {
+            "properties": {
+              "blocked_from": {"$ref": "#/$defs/project_state"},
+              "resume_target": {"$ref": "#/$defs/project_state"}
+            }
+          },
+          "blockers": {"minItems": 1}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"state": {"const": "failed"}}, "required": ["state"]},
+      "then": {
+        "properties": {
+          "state_context": {
+            "properties": {
+              "failed_from": {"$ref": "#/$defs/project_state"},
+              "recovery_target": {"$ref": "#/$defs/project_state"}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "project_state": {
+      "enum": ["draft", "ready", "active", "active_remote", "review", "paused", "blocked", "failed", "cancelling", "cancelled", "complete"]
+    },
+    "monitor_state": {
+      "enum": ["ready", "active", "active_remote", "review", "paused", "blocked", "failed", "cancelling", "cancelled", "complete"]
+    },
+    "standard_state_reason_code": {
+      "enum": [
+        "awaiting_activation",
+        "executing_local_work",
+        "remote_work_in_flight",
+        "awaiting_review",
+        "awaiting_final_acceptance",
+        "rework_in_progress",
+        "user_pause",
+        "scheduled_pause",
+        "no_progress",
+        "unattended_timeout",
+        "budget_exhausted",
+        "host_model_quota_exhausted",
+        "session_interrupted",
+        "multiple_blockers",
+        "missing_information",
+        "missing_permission",
+        "environment_unavailable",
+        "network_unavailable",
+        "remote_state_unknown",
+        "controller_integrity_mismatch",
+        "state_corrupt",
+        "lock_conflict",
+        "hook_failure",
+        "missing_capability",
+        "cancellation_incomplete",
+        "remote_infrastructure_failure",
+        "repeated_external_failure",
+        "no_safe_alternative",
+        "unrecoverable_integrity_failure",
+        "cancellation_requested",
+        "cancellation_cleanup",
+        "cancellation_complete",
+        "accepted_complete"
+      ]
+    },
+    "state_reason_code": {
+      "oneOf": [
+        {"$ref": "#/$defs/standard_state_reason_code"},
+        {"type": "string", "pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"}
+      ]
+    },
+    "transition_reason_code": {
+      "oneOf": [
+        {
+          "enum": [
+            "candidate_materialized",
+            "user_activation",
+            "remote_job_started",
+            "remote_jobs_settled",
+            "review_requested",
+            "final_acceptance",
+            "rework_requested",
+            "pause_requested",
+            "automatic_pause",
+            "resumed",
+            "blocker_detected",
+            "blocker_resolved",
+            "cancellation_requested",
+            "cancellation_completed",
+            "failure_declared",
+            "repair_validated"
+          ]
+        },
+        {"type": "string", "pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"}
+      ]
+    },
+    "remote_job": {
+      "type": "object",
+      "required": ["remote_job_uid", "owner_item_uid", "provider", "external_job_id", "phase", "submitted_at", "last_observed_at", "result_evidence_refs"],
+      "properties": {
+        "remote_job_uid": {"$ref": "#/$defs/uuid"},
+        "owner_item_uid": {"$ref": "#/$defs/uuid"},
+        "provider": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+        "external_job_id": {"type": "string", "minLength": 1},
+        "phase": {"enum": ["submitted", "running", "succeeded", "failed", "cancel_requested", "cancelled", "unknown"]},
+        "submitted_at": {"$ref": "#/$defs/timestamp"},
+        "last_observed_at": {"$ref": "#/$defs/timestamp"},
+        "result_evidence_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      },
+      "additionalProperties": false
+    },
+    "blocker": {
+      "type": "object",
+      "required": ["blocker_id", "code", "status", "required", "owner", "evidence_refs", "resolution_requirements"],
+      "properties": {
+        "blocker_id": {"$ref": "#/$defs/uuid"},
+        "code": {"type": "string", "pattern": "^(?:[a-z][a-z0-9_]*|x-[a-z0-9]+-[a-z0-9-]+)$"},
+        "status": {"enum": ["open", "resolved", "waived"]},
+        "required": {"type": "boolean"},
+        "owner": {"type": ["string", "null"]},
+        "evidence_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "resolution_requirements": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

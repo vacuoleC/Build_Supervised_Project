@@ -1,0 +1,565 @@
+schema_version: "0.1.0"
+protocol_id: supervised-project-controller
+status: frozen
+frozen_at: "2026-08-05T00:00:00Z"
+
+authority:
+  normative_source: this_file
+  decision_precedence:
+    - explicit_user_review
+    - later_approved_qa
+    - earlier_approved_qa
+    - original_draft
+  raw_sources_are_normative: false
+  unresolved_defaults_allowed: false
+
+product:
+  repository: supervised-project
+  python_distribution: supervised-project
+  python_module: supervised_project
+  cli: supervised
+  meta_skill: build-supervised-project
+  version: "0.1.0"
+  license: MIT
+  source_repo_contains:
+    - python_distribution
+    - codex_meta_skill
+  installable_artifact_count: 2
+
+roles:
+  meta_skill:
+    kind: factory
+    responsibility:
+      - conduct_interview
+      - freeze_design
+      - build_candidate
+      - validate_candidate
+      - request_candidate_approval
+      - materialize_project_governance
+      - optionally_install_declared_adapters
+      - emit_exit_report
+    forbidden:
+      - execute_project_business_work
+      - remain_as_project_controller
+      - silently_accept_defaults
+  project_controller:
+    kind: generated_skill
+    cardinality_per_project: exactly_one
+    canonical_path: "skills/<project-slug>-controller/SKILL.md"
+    skill_name: "<project-slug>-controller"
+    responsibility:
+      - reconstruct_context_progressively
+      - choose_business_work_within_frozen_scope
+      - request_runtime_operations
+      - produce_semantic_attestations_with_evidence
+      - continue_until_a_terminal_execution_boundary
+    execution_boundary:
+      - blocked
+      - paused
+      - review
+      - complete
+      - cancelled
+      - genuine_host_or_time_limit
+    forbidden:
+      - write_monitor_directly
+      - append_ledger_directly
+      - execute_wal_recovery_directly
+      - modify_its_own_skill
+      - invoke_meta_skill_implicitly
+      - create_module_or_leaf_skills
+  runtime:
+    kind: deterministic_python_package
+    exclusive_writer: supervised-runtime
+    responsibility:
+      - validate_schemas
+      - enforce_policy_catalogs
+      - execute_registered_guards
+      - enforce_actor_and_approval_rules
+      - perform_compare_and_swap
+      - write_wal_monitor_and_ledger
+      - maintain_local_registry
+      - install_and_repair_adapters
+      - perform_exact_git_operations
+    forbidden:
+      - domain_reasoning
+      - choose_business_alternatives
+      - infer_semantic_acceptance
+  hooks:
+    kind: host_adapter_entrypoint
+    responsibility:
+      - locate_project
+      - validate_minimal_local_and_shared_state
+      - prevent_reentry
+      - create_recovery_payload
+      - request_controller_loading_or_continuation
+    forbidden:
+      - choose_module_event_or_subtask
+      - perform_business_planning
+      - mutate_shared_state_without_runtime
+
+project_identity:
+  project_uid:
+    format: uuid_v4
+    generated_at: design_freeze
+    immutable: true
+  project_id:
+    human_readable: true
+    mutable_via_cr: true
+  project_slug:
+    path_component: true
+    mutable_via_cr: true
+    rename_requires_controller_migration: true
+  project_root:
+    unique_anchor: true
+    nested_supervised_roots_allowed: false
+    multiple_non_overlapping_roots_per_git_repo: true
+  paths:
+    tracked_project_paths: posix_relative_to_project_root
+    local_registry_paths: canonical_absolute
+  workspace_instances:
+    workspace_instance_id_per_clone: true
+    multi_clone_installation_supported: true
+    distributed_locking_supported: false
+    simultaneous_writers_per_project_uid: unsupported
+
+project_files:
+  frozen_design:
+    - project_design.yaml
+    - "modules/<module-id>/module_design.yaml"
+  optional_domain_design:
+    - study_design.yaml
+    - content_design.yaml
+    - software_design.yaml
+    - data_design.yaml
+  shared_runtime_truth:
+    - monitor.yaml
+    - whatwedo.jsonl
+  generated_human_views:
+    - whatwedo.md
+    - artifacts/event_tree.md
+  managed_control:
+    - controller_manifest.json
+    - schemas/state-transitions.schema.json
+    - schemas/state-transitions.yaml
+    - schemas/work-item-lifecycle.schema.json
+    - schemas/work-item-lifecycle.yaml
+    - "skills/<project-slug>-controller/SKILL.md"
+  tracked_audit:
+    - "artifacts/generation/<controller-revision>.json"
+    - artifacts/ledger/annotations.md
+  local_high_frequency:
+    - .logs/lease.json
+    - .logs/remote/
+    - .logs/wal/
+    - .logs/failsafe.json
+    - .logs/terminal.jsonl
+    - .logs/git.jsonl
+  user_extensions:
+    structured: references/user-extensions.yaml
+    structured_whitelist:
+      - terminology
+      - operational_preferences
+      - explanatory_notes
+    human_only: references/user-notes.md
+    normative: false
+
+managed_ownership:
+  controller_skill_fully_managed: true
+  user_content_inside_controller_skill_allowed: false
+  managed_hash_excludes:
+    - runtime_mutable_files
+    - local_logs
+    - user_extensions
+    - user_notes
+  drift_levels:
+    core_or_safety:
+      effect: block
+      reason: controller_integrity_mismatch
+    active_adapter:
+      effect: deny_activation
+    inactive_adapter:
+      effect: warn_and_offer_repair
+
+project_state_machine:
+  states:
+    - draft
+    - ready
+    - active
+    - active_remote
+    - review
+    - paused
+    - blocked
+    - failed
+    - cancelling
+    - cancelled
+    - complete
+  terminal_within_epoch:
+    - cancelled
+    - complete
+  draft_location: candidate_area_only
+  first_materialized_state: ready
+  transition_whitelist_authority: src/supervised_project/resources/policies/state-transitions.yaml
+  fail_safe_is_transition_edge: false
+  effective_state:
+    persisted_in_monitor: false
+    derived_from:
+      - monitor_state
+      - local_failsafe_latch
+      - local_integrity_status
+  review_entry_conditions:
+    - declared_human_checkpoint
+    - high_risk_output
+    - cr_candidate
+    - all_work_complete_pending_final_acceptance
+    - explicit_user_request
+  active_remote_semantics:
+    project_execution_allowed: true
+    requires_running_remote_job: true
+    safe_local_work_may_continue: true
+  cancellation:
+    all_formal_cancellation_routes_through_cancelling: true
+    draft_cancellation_discards_candidate_without_formal_transition: true
+  failed_recovery:
+    direct_to_active_forbidden: true
+    allowed_targets:
+      - ready
+      - paused
+
+work_items:
+  hierarchy:
+    - project
+    - module
+    - event
+    - subtask
+  represented_as_skills: false
+  immutable_identity: item_uid
+  mutable_identity: display_id
+  version_field: revision
+  common_states:
+    - not_started
+    - queued
+    - active
+    - awaiting_review
+    - paused
+    - blocked
+    - complete
+    - failed
+    - cancelled
+    - skipped_with_evidence
+    - superseded
+  dependency_rules:
+    modules: dag
+    events: tree_with_same_module_horizontal_dependencies
+    subtasks: same_event_dependencies_only
+    cross_module_event_or_subtask_dependency: forbidden
+  local_writers_in_flight_maximum: 1
+  remote_jobs_in_flight_maximum: project_policy
+  completion_requires_allowed_child_dispositions: true
+  failed_is_terminal_but_not_parent_acceptable: true
+
+shared_and_local_truth:
+  monitor:
+    role: low_frequency_shared_semantic_truth
+    tracked_by_git: true
+    excludes:
+      - live_lease
+      - heartbeat
+      - local_installation_status
+      - local_integrity_snapshot
+    stores_expected_controller_manifest_hash: true
+  ledger:
+    authority: whatwedo.jsonl
+    human_view: whatwedo.md
+    human_view_rebuildable: true
+    append_only: true
+  local_registry:
+    role: local_installation_and_workspace_mapping
+    stores:
+      - canonical_project_root
+      - project_uid
+      - workspace_instance_id
+      - installed_adapters
+      - activation_state
+      - installed_hashes
+  local_lease:
+    authority: .logs/lease.json
+    binds_local_writer_flow: true
+
+ledger:
+  serialization: RFC_8785_JCS
+  hash_algorithm: SHA-256
+  record_hash_excludes_itself: true
+  chain_field: previous_record_hash
+  sequence_scope: lifecycle_epoch
+  sequence_starts_at: 1
+  epoch_first_record_links_previous_epoch_terminal_hash: true
+  project_genesis_previous_hash: null
+  maximum_inline_record_size_bytes: 262144
+  correction_is_append_only: true
+  commit_binding:
+    ledger_commit_ref: derived
+    git_trailer: "Supervised-Record: <record_id>"
+    multiple_records_per_commit_allowed: true
+    material_records_must_be_bound_before_final_acceptance: true
+  single_write_entrypoint: supervised_ledger_append
+
+transactions:
+  compare_and_swap_fields:
+    - expected_monitor_revision
+    - transaction_id
+    - lease_id
+    - idempotency_key
+  wal_states:
+    - prepared
+    - monitor_applied
+    - ledger_applied
+    - committed
+    - aborted
+    - ambiguous
+    - initialization_incomplete
+  approval_consumption_atomic_with_transition: true
+  ambiguous_recovery_effect: failsafe
+  automatic_corrupt_state_repair: forbidden
+  cross_clone_wal_replay: forbidden
+
+guards:
+  kinds:
+    - runtime
+    - validator
+    - attestation
+  unknown_guard_effect: deny
+  arbitrary_project_code_allowed: false
+  indeterminate_result_effect: fail_closed
+  on_failure:
+    deny: reject_request_without_state_change
+    block: perform_separate_legal_transition_to_blocked
+    failsafe: create_local_latch_without_claiming_monitor_transition
+  domain_attestations:
+    runtime_reasons_about_domain: false
+    evidence_and_subject_hash_required: true
+    no_safe_alternative_is_attestation: true
+    remote_monitor_may_attest_no_safe_alternative: false
+
+approvals:
+  policy_types:
+    - none
+    - explicit
+    - preauthorized
+    - user-directive
+    - cr-bound
+  binding_fields:
+    - approval_id
+    - action
+    - subject_hash
+  candidate_approval_binding_fields:
+    - candidate_id
+    - candidate_revision
+    - candidate_manifest_hash
+    - target_project_root
+    - project_uid
+    - planned_file_operations_hash
+  changed_subject_invalidates_approval: true
+  silent_or_implicit_approval_allowed: false
+  user_directive_materialized_in_ledger: true
+
+change_requests:
+  required_for:
+    - root_goal
+    - final_acceptance
+    - module_addition_removal_or_structure
+    - module_dependency_dag
+    - controller_algorithm
+    - project_state_machine
+    - permission_model
+    - framework_adapter_declarations
+    - schema_breaking_upgrade
+    - budget_dimension_or_hierarchy
+  not_required_for:
+    - subtask_detail_within_frozen_event
+    - low_risk_diagnostics
+    - runtime_budget_amount_within_existing_expenditure_approval
+    - new_event_within_current_module_after_user_confirmation
+  candidate_state: draft
+  new_epoch_after_approval_starts_at: ready
+  active_project_design_change_allowed: false
+
+candidate_generation:
+  root: ".supervised-candidates/<candidate-id>/"
+  tracked_by_git: false
+  default_exclusion: .git/info/exclude
+  exclusion_line: "/.supervised-candidates/"
+  outside_project_fallback_when_exclude_denied: true
+  revision_monotonic: true
+  overwrite_classification:
+    - absent
+    - unchanged_managed
+    - modified_managed
+    - user_owned
+    - path_type_conflict
+  validation_layers:
+    - json_schema
+    - cross_file_invariants
+    - managed_hashes
+    - runtime_simulation
+    - adapter_simulation
+  materialization_initializes_git_commit: true
+  installation_is_separate_transaction: true
+  exit_results:
+    - generated-and-installed
+    - generated-awaiting-local-installation
+    - candidate-rejected
+    - initialization-incomplete
+    - blocked-by-conflict
+    - validation-failed
+
+interview:
+  phases:
+    - readonly_discovery
+    - identity_and_goal
+    - inputs
+    - deliverables
+    - environments
+    - module_dag
+    - risk_and_budget
+    - frameworks
+    - governance
+    - unresolved_audit
+    - freeze
+  questions_per_round:
+    minimum: 5
+    maximum: 12
+  default_proposal_requires_explicit_acceptance: true
+  accepted_default_recorded_as_decision: true
+  blocking_unknown_prevents_freeze: true
+  first_execution_wave_detail: subtask
+  frozen_design_approval_binds_hash: true
+
+budgets_and_external_spend:
+  budget_levels:
+    - project
+    - module
+    - event
+    - remote_job
+  unbounded_requires_explicit_confirmation: true
+  limits:
+    - soft
+    - hard
+    - emergency
+  unobservable_never_claimed_enforceable: true
+  paid_external_operations_use_expenditure_approval: true
+  expenditure_resource_types:
+    - api
+    - compute
+    - storage
+    - network
+  unknown_charge_reserves_budget_conservatively: true
+  attempts_count_regardless_of_charge: true
+  repeated_external_failure_opens_circuit_breaker: true
+  host_model_quota_not_an_external_spend_approval: true
+
+framework_adapters:
+  host_families: 4
+  logical_adapter_count: 5
+  ship_all_in_v0_1: true
+  adapters:
+    codex: native_enforced
+    claude-code: native_enforced
+    cline-sdk: guarded
+    cline-ide: advisory
+    roo-code: advisory
+  codeless_combined_cline_roo_adapter_allowed: false
+  cline_owned_loop_in_v0_1: false
+  roo_custom_tool_installed_by_default: false
+  compatibility_authority: formal_capability_report
+  missing_required_capability_effect: fail_closed
+  local_activation_states:
+    - not_installed
+    - installed_inactive
+    - active_verified
+    - degraded
+    - incompatible
+    - disabled
+  unknown_host_version_may_be_active_verified: false
+  required_capability_reduction_requires_cr: true
+  adapter_files_are_skills: false
+
+security_and_permissions:
+  secrets_in_tracked_or_audit_data: forbidden
+  credential_values_stored_by_project: false
+  credential_references_allowed: true
+  redact_before_log_write: true
+  destructive_or_external_side_effects_require_explicit_scope: true
+  temporary_cleanup_exception:
+    allowed_root: ".tmp/<run-id>/"
+    requires_realpath_containment_check: true
+  broad_git_stage_forbidden: true
+  git_required: true
+  git_init_requires_approval: true
+  project_outside_write_requires_approval: true
+
+installation:
+  dry_run_before_write: true
+  only_manifest_declared_adapter_installable: true
+  install_does_not_activate_project: true
+  uninstall_does_not_delete_project_governance: true
+  moved_clone_repair_binds:
+    - project_uid
+    - controller_manifest_hash
+  generate_only_modifies_local_registry: false
+  install_skill_after_validation: false
+
+implementation:
+  runtime_language: python
+  minimum_python: "3.10"
+  cli_library: argparse
+  modules:
+    - candidate
+    - generator
+    - validation
+    - state
+    - guards
+    - work_items
+    - ledger
+    - transactions
+    - registry
+    - installation
+    - adapters
+    - resources
+    - gitops
+  runtime_dependencies:
+    - PyYAML
+    - jsonschema
+    - platformdirs
+    - filelock
+    - rfc8785
+  build_backend: hatchling
+  quality:
+    tests:
+      - pytest
+      - hypothesis
+    lint_and_format: ruff
+    typing: mypy
+    global_branch_coverage_minimum_percent: 90
+    critical_protocol_coverage_percent: 100
+
+testing:
+  supported_release_gate_platforms:
+    - windows
+    - linux
+  macos_gate: team_candidate_testing
+  network_or_paid_services_in_tests: mocked
+  legacy_tools_are_fixture_only: true
+  golden_fixture_types:
+    - controller_skill
+    - project_design
+    - monitor
+    - controller_manifest
+    - state_transitions
+    - work_item_lifecycle
+    - hook_payload
+    - generation_report
+  forward_tests:
+    - empty_repository_generation
+    - existing_agents_project_candidate
+    - change_request_update
+  real_project_or_global_hook_mutation_in_forward_tests: forbidden

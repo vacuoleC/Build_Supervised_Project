@@ -1,0 +1,135 @@
+# QA10 参考回答：实施前最后一轮冻结
+
+> 本回答分三类：
+> - **已确认（Q10-01~07）**：适配器拆分与能力分层的全部推荐项，直接采纳；
+> - **建议（Q10-08/09/10）**：给出推荐值，其中仓库路径、许可证、授权方式是**必须你拍板的三个输入**；
+> - **待你选择（Q10-03/04 的备选、Q10-10 的复制问题）**：我给出推荐方向，等你确认。
+
+---
+
+## Q10-01：按宿主表面拆分适配器 —— **确认接受**
+
+冻结为五个逻辑适配器：
+
+```text
+codex / claude-code / cline-sdk / cline-ide / roo-code
+```
+
+- `cline-sdk` 与 `cline-ide` 必须分开（官方能力不同）；
+- 原 `Cline/Roo` 不再作为适配器 ID，只作为共享模板家族（`adapters/templates/cline-family/`）；
+- 不破坏"一项目一控制器"约束——适配器只是运行时代码与安装资源。
+
+## Q10-02：分级支持 —— **确认接受**
+
+四类保证等级 + 推荐映射：
+
+```text
+codex        native_enforced
+claude-code  native_enforced
+cline-sdk    guarded
+cline-ide    advisory
+roo-code     advisory
+```
+
+关键点确认：**分类只用于展示，兼容判断靠能力向量**（Q10-05）；`cline-ide` 与 `roo-code` 不宣称完整监督能力（`stop_interception: false` 等显式声明）。v0.1 四个都提供适配器，但能力向量决定 fail-closed。
+
+## Q10-03：Cline owned-loop 桥接器 —— **推荐方案 1**
+
+v0.1 **不引入** Node 控制循环：
+
+```yaml
+cline-sdk:
+  stop_interception: false
+  auto_continue: false
+```
+
+理由：方案 2 增加 Node/TS 运行负担、使"一 Python 分发包 + 一 Meta Skill"之外多出宿主执行载荷，属于适配器架构变更，应单独设计测试。**方案 2 作为 v1 候选**记录在案。若你选方案 2，需作为独立变更走 CR。
+
+## Q10-04：Roo Custom Tool —— **推荐：默认不装，显式选择**
+
+- 默认只装 `.roo/rules/` 或 `AGENTS.md` 桥接规则；
+- `.roo/tools/` 自定义工具**必须显式选择**（实验功能 + 启用后自动批准执行，风险高）；
+- 无论是否安装，标记 `stop_interception: false / auto_continue: false / assurance_class: advisory`。
+
+v0.1 提供 Roo 适配器（advisory），不选择"完全不提供"。
+
+## Q10-05：能力向量优先 —— **确认接受**
+
+每个适配器报告 14 字段能力向量（project_discovery / startup_context / stop_interception / auto_continue / pre_compact_checkpoint / post_compact_recovery / tool_pre_guard / tool_post_observe / session_end_observe + activation_state / capability_digest / degradation_reasons）；Controller 声明 `required_capabilities`，本机能力集合不覆盖 → fail-closed。**确认不新增 `active_degraded` 状态、不滥用 `active_remote`**——能力不足阻止的是本机执行资格，不是共享项目状态改写。
+
+## Q10-06：本地安装状态多态化 —— **确认接受**
+
+```text
+not_installed / installed_inactive / active_verified / degraded / incompatible / disabled
+```
+
+示例（Codex 信任待确认 → installed_inactive/trust_pending；Roo 仅规则 → degraded/advisory_only；版本超范围 → incompatible/version_unverified）均采纳；只存本地 registry，不写共享 monitor.yaml（符合 QA8）。
+
+## Q10-07：宿主版本漂移 —— **确认接受**
+
+六条全采纳：安装时主动探测宿主/表面/版本/实际能力；tested_version_range 只是声明、能力探测才是激活依据；未知版本不得 active_verified；缺能力必须阻止执行；降低 required_capabilities 属设计变化走 CR（不可一次性本地确认绕过）；docs_verified_at + 契约版本保存但不参与业务状态机。
+
+## Q10-08：实际创建位置 —— **需要你提供（无法替你决定）**
+
+推荐值如下，请确认或修改：
+
+```yaml
+repository_path: "D:\\coding\\supervised-project"   # ← 请确认或修改
+path_already_exists: false                           # ← 请确认
+initialize_git_if_missing: true                      # ← 请确认（建议 true）
+skill_source_path: "<repository_path>/skill/build-supervised-project"   # 默认
+install_skill_after_validation: false                # ← 请确认（建议 false，验证后再决定）
+```
+
+## Q10-09：工程默认值 —— **整体接受，除许可证外**
+
+| 项 | 值 | 意见 |
+|---|---|---|
+| package_version | 0.1.0 | 接受 |
+| build_backend | hatchling | 接受 |
+| source_layout | src | 接受 |
+| tests | pytest + hypothesis | 接受 |
+| branch_coverage_global | 90% | 接受 |
+| critical_state_and_transaction_coverage | 100% | 接受（范围明确：状态转移表/审批原子性/WAL/ledger hash/epoch 切换） |
+| lint/format | ruff | 接受 |
+| typing | mypy | 接受 |
+| publishing | pypi:false, npm:false, editable-local | 接受 |
+| license | no-license-until-explicitly-selected | **需你明确**：建议 MIT（与 QA1 冻结一致）；若你选 no-license，仓库需加 LICENSE 占位说明 |
+
+**请明确许可证**：MIT / Apache-2.0 / no-license / 其他。
+
+## Q10-10：QA1-QA9 纳入可追溯规格 —— **推荐：复制原始文件 + 规范化结果并存**
+
+第一阶段的四件套：
+
+```text
+spec/controller-protocol.yaml       # 规范性机器可读决策（冻结项）
+spec/adapter-capabilities.yaml      # 宿主能力与保证矩阵
+spec/traceability.yaml              # 决策 ID → QA 来源映射
+design/source-qa/QA1.txt...QA9.txt  # 只读历史来源，非规范
+```
+
+推荐**复制原始 QA 文件**（只读 + 不参与构建），而非只留规范化结果——审计与追溯需要原始上下文；冲突时以 controller-protocol.yaml 冻结项为准。原始 QA 不进入生成出的项目 Controller Skill。
+
+## Q10-11：授权开始落地 —— **需要你确认**
+
+```yaml
+implementation_authorized_after_QA10: true/false   # ← 请确认
+delivery_mode: staged_review/full_v0.1_continuous  # ← 请确认
+```
+
+推荐：`implementation_authorized_after_QA10: true` + `delivery_mode: staged_review`（分阶段评审：resources/schema/policy → state/guards/ledger/transactions → registry/installation/candidate/generator/CLI → adapters → Skill + 端到端）。实现顺序按你的六步。
+
+---
+
+## 需要你拍板的 5 个输入（汇总）
+
+1. **仓库路径**（Q10-08）：`D:\coding\supervised-project` 是否可以？
+2. **path_already_exists / initialize_git_if_missing / install_skill_after_validation** 三个布尔值（建议 false / true / false）；
+3. **许可证**（Q10-09）：MIT / Apache-2.0 / no-license / 其他？
+4. **implementation_authorized** 与 **delivery_mode**（Q10-11）：建议 true + staged_review；
+5. **Q10-03**：确认方案 1（v0.1 不引入 owned-loop 桥接器）——如要方案 2 请明示。
+
+## 本轮已确认（无需再回复）
+
+Q10-01 / 02 / 05 / 06 / 07 全部接受；Q10-03 推荐方案 1；Q10-04 推荐默认不装 Roo Custom Tool；Q10-09 除许可证外整体接受；Q10-10 推荐复制原始文件。

@@ -1,0 +1,111 @@
+# QA9 参考回答：包结构、访谈算法、Framework adapter、测试边界
+
+> 总原则：**P1-P11、I1-I10、A1-A7、T1-T4 全部同意**，无偏离。补充 2 处衔接（P6 确认加 gitops、I2 补充"默认 proposal 需确认"的可执行规则）。文末附：本轮闭合项、下一步清单（转入实现阶段的前置）。
+
+---
+
+## P 组：包与运行时结构
+
+**P1** 同意：一个源码仓库、两个可安装产物（Python distribution + Codex Skill）；分别安装、版本分别记录、同仓库协同发布。
+
+**P2** 同意名称冻结：
+
+| 项 | 名称 |
+|---|---|
+| 源码仓库 | `supervised-project` |
+| Python distribution | `supervised-project` |
+| Python module | `supervised_project` |
+| CLI | `supervised` |
+| Meta Skill | `build-supervised-project` |
+| 生成的项目控制器 | `<project-slug>-controller` |
+
+**P3** 选 **A**：Skill 先检查 `supervised --version`，缺失时申请批准经 pipx/uv 安装；没有 runtime 时不得用临时代码生成项目。唯一确定性实现，防漂移。
+
+**P4** 同意资源唯一权威位置按用途分开：runtime 长期使用的资源（Schema/Policy/guard registry/Hook adapter 模板）在 `src/supervised_project/resources/`；仅生成阶段需要的资源（Controller SKILL.md 模板、访谈候选模板、生成报告模板）在 `skill/build-supervised-project/assets/`。`supervised install --repair` 不依赖 Meta Skill 在场。
+
+**P5** 同意 Skill `scripts/` 只含稳定入口包装（preflight / start_candidate / show_candidate / validate_candidate / materialize_candidate）；只解析 Skill 路径 + 调 `supervised` package API，不重实现 Schema/WAL/Git/registry 逻辑。
+
+**P6** 同意 12 模块边界，并**确认增加 `gitops` 模块**：精确 staging、commit trailer（`Supervised-Record`）、dirty-worktree 检查属高风险确定性逻辑，独立成模块（放 `src/supervised_project/gitops/`）。
+
+**P7** 同意依赖策略：Python 3.10+，五个纯 Python 依赖（PyYAML / jsonschema / platformdirs / filelock / rfc8785）；不引入数据库、Web Framework、大型 CLI Framework；CLI 用 argparse。
+
+**P8** 同意 25 个公开命令，**保留 `supervised budget set`**；内部恢复子命令不向普通用户暴露。
+
+**P9** 同意输出格式：全部命令支持 `--format human|json`；Agent/Hook/adapter 一律 JSON；人类终端默认 human；错误含稳定 error_code + 退出码 + recovery command；stdout 只放协议结果、诊断写 stderr。
+
+**P10** 同意六个版本分别记录（generator / controller_spec / runtime / schema / guard_registry / adapter）；同一 release 可携带多个协议版本；禁止要求版本号完全相同。
+
+**P11** 同意旧工具处理：原样复制到 `tests/fixtures/legacy-tools/`；测试证明能识别旧项目并生成迁移报告；生产代码不 import 旧文件；v0.1 不自动迁移，只生成候选 migration plan 并要求批准。
+
+## I 组：Meta Skill 访谈算法
+
+**I1** 同意 11 阶段固定流程（0-10：只读发现 → 身份目标 → 输入 → 产出 → 环境 → Module DAG → 风险预算 → Framework → 治理 → 未决审计 → 冻结）。
+
+**I2** 同意"不可猜测"的可执行定义。**补充一条可执行规则**：默认 proposal 必须**显式呈现 + 等待确认**（即使批量确认），未确认不得进 frozen design；`interview-state.yaml` 中每个 proposal 都有 `status: proposed → accepted` 记录，无 accepted 标记的默认值视为未批准 assumption。
+
+**I3** 同意：每轮 5-12 个关联问题；关键分叉先只问分叉；用户要求可扩大；已回答不重复；每轮展示"将关闭哪些歧义"。
+
+**I4** 同意八条件冻结（无 unresolved blocking question / 非阻塞未知项全有显式 proposal / 输入输出环境权限验收闭合 / DAG 无环 / 首个执行波次细化到 Subtask / mandatory capability 已解析或声明 blocked / candidate validation 可运行 / 用户批准 frozen design hash）。
+
+**I5** 同意：Module 和已知 Event 冻结前明确；首波细化到可执行 Subtask；后续 Event 有目标/输入/输出/验收/依赖/拆分规则；Controller 可在不扩 Module 范围时细化后续 Subtask；不虚构未知数据的未来 Subtask。
+
+**I6** 同意环境 16 字段结构；凭证只记 reference 不保存正文。
+
+**I7** 同意联网权限按 8 目的拆分（文献/网页检索、下载公开数据、免费 API、付费 API、装依赖、私有远程服务、上传项目数据、启动远程计算）；每项分别记录允许范围、数据级别、审批规则。
+
+**I8** 同意 deliverable 结构（deliverable_uid / format / target_path / required / acceptance_criteria / validators / review_policy / evidence_requirements）；图表/视频/报告都是 deliverable，不做特殊流程分支。
+
+**I9** 同意 interview-state.yaml 不覆写历史：decision_id / revision / status（proposed|accepted|superseded|rejected）/ supersedes / source / subject_hash；当前视图可重建、旧回答可审计。
+
+**I10** 同意只读扫描范围（AGENTS.md / .gitignore / 现有 Skill / Hook 配置 / pyproject-requirements-environment / CI / 顶层目录）；不默认递归读数据文件或秘密目录；深扫需说明目的并获权。
+
+## A 组：Framework adapter
+
+**A1** 同意 v0.1 正式目标：**Codex、Claude Code、Cline/Roo**；Hook API 与配置格式实现前按官方文档 + 目标版本核验并固定兼容范围。
+
+**A2** 同意 adapter capability manifest（framework / adapter_version / framework_version_range / capabilities 七项 / limitations / installation_targets）；不支持显式 false，禁止假装支持。
+
+**A3** 同意统一 Hook recovery payload 最小 13 字段；payload 只负责定位与恢复，不含 Module 选择或业务决策。
+
+**A4** 同意保留/替换清单：保留（本机 registry 映射、session scope、本地 Hook 审计、防重复续轮、remote job 存活避免无界轮询、SessionStart 上下文重建入口）；替换（nearest-parent discovery、AGENTS 状态解析、Hook 内业务判断、旧四态、硬编码文件列表、旧指纹）。
+
+**A5** 同意 reentry_token：runtime 生成短期单次 token，绑定 `project_uid / workspace_instance_id / session_id / hook_event / monitor_revision / expires_at`；Hook 不自行维护业务 cursor；重复 token 或同 revision 重复 Stop 直接放行停止 + 本地审计。
+
+**A6** 同意降级顺序四步（项目级原生 Hook → 用户级原生 Hook + registry → bridge/rules 文件 → 手动 `supervised resume`）；任何降级不生成第二个 Controller。
+
+**A7** 同意 adapter 安装版本化（adapter_name / adapter_version / framework_version_detected / installed_files / installed_hashes / installed_at）；Framework 升级致兼容范围不满足 → Hook 拒绝自动恢复并提示 repair。
+
+## T 组：测试边界
+
+**T1** 同意旧工具回归 fixture 五目标：识别旧 marker、解释迁移差异、不静默映射旧 active→新 active、默认生成 ready 迁移候选、保留原文件至迁移批准。
+
+**T2** 同意 17 项最低集成测试矩阵（新项目 generate-only / generate+install / 现有干净 / dirty worktree / managed drift / registry 损坏 / monitor 损坏 / WAL 四中断 / Stop 重入 / scheduled resume / active_remote+本地 / 多 clone takeover / CR 更新 / 取消+orphan job / paid API budget exhaustion / missing capability / Windows+Linux 路径）。
+
+**T3** 同意 8 类 golden fixture（controller SKILL.md / project_design.yaml / monitor.yaml / controller_manifest.json / state-transitions.yaml / work-item-lifecycle.yaml / Hook payload / generation report）；golden 更新必须显式审批。
+
+**T4** 同意三类 forward test（空仓库创建 / 现有 AGENTS 项目生成候选 / CR 更新）；只用隔离 fixture，不修改真实项目或全局 Hook；真实安装单独申请批准。
+
+---
+
+## 本轮闭合项
+
+| 主题 | 决策 |
+|---|---|
+| 包与运行时 | P1-P11：一仓两产物、名称冻结、runtime 强依赖（P3-A）、资源双位置、gitops 模块、五依赖、25+1 命令、JSON 输出、六版本分离、旧工具入 fixture |
+| 访谈算法 | I1-I10：11 阶段、可执行"不猜测"、5-12 问题/轮、八条件冻结、首波细化、环境 16 字段、联网 8 目的、deliverable 结构、decision 版本化、只读扫描 |
+| Framework adapter | A1-A7：三框架、capability manifest、13 字段 payload、旧模式保留/替换、reentry_token、降级四步、安装版本化 |
+| 测试边界 | T1-T4：旧工具回归、17 项集成矩阵、8 类 golden、三类 forward test |
+
+## 需你留意的补充（2 处）
+
+1. **P6 确认**：增加 `gitops` 模块（精确 staging / commit trailer / dirty-worktree 检查属高风险确定性逻辑）。
+2. **I2 补充**：默认 proposal 必须显式呈现 + 等待确认，即使批量确认；`interview-state.yaml` 中无 `accepted` 标记的默认值 = 未批准 assumption，不得进 frozen design。
+
+## 下一步清单（转入实现阶段）
+
+1. 确定**实际创建位置**（仓库路径，如 `D:\coding\supervised-project\` 或你指定）——这是 QA9 后唯一剩余的前置；
+2. 依 P2 冻结的名称建立仓库骨架（pyproject.toml + src/ + skill/ + tests/）；
+3. 实现顺序建议：`resources/`（Schema + Policy 先行）→ `state/` + `guards/` → `ledger/` + `transactions/` → `registry/` + `installation/` → `candidate/` + `generator/` → `adapters/` → `cli.py`；
+4. 用 QA8 的 5 个 Schema 骨架 + QA7 的 policy 结构填充 resources；
+5. Skill 侧：SKILL.md（访谈/冻结/审批/调用顺序）+ scripts/（5 个入口包装）+ assets/（Controller 模板）；
+6. 测试：先 golden fixture 定基线，再 17 项集成矩阵，最后三类 forward test。

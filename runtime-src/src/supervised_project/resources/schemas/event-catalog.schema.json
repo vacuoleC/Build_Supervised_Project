@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/event-catalog.schema.json",
+  "title": "Closed state reason, transition reason, and ledger event catalog",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "catalog_version",
+    "project_states",
+    "work_item_base_states",
+    "state_reason_groups",
+    "terminal_state_reasons",
+    "transition_reason_codes",
+    "event_types",
+    "extension_rules"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "catalog_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "project_states": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "uniqueItems": true,
+      "items": {"enum": ["draft", "ready", "active", "active_remote", "review", "paused", "blocked", "failed", "cancelling", "cancelled", "complete"]}
+    },
+    "work_item_base_states": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "uniqueItems": true,
+      "items": {"enum": ["not_started", "queued", "active", "awaiting_review", "paused", "blocked", "complete", "failed", "cancelled", "skipped_with_evidence", "superseded"]}
+    },
+    "state_reason_groups": {
+      "type": "object",
+      "minProperties": 8,
+      "maxProperties": 8,
+      "required": ["ready", "active", "active_remote", "review", "paused", "blocked", "failed", "cancelling"],
+      "additionalProperties": {"$ref": "#/$defs/reason_list"}
+    },
+    "terminal_state_reasons": {
+      "type": "object",
+      "required": ["cancelled", "complete"],
+      "properties": {
+        "cancelled": {"$ref": "#/$defs/reason_list"},
+        "complete": {"$ref": "#/$defs/reason_list"}
+      },
+      "additionalProperties": false
+    },
+    "transition_reason_codes": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+    },
+    "event_types": {
+      "type": "array",
+      "minItems": 21,
+      "maxItems": 21,
+      "items": {"$ref": "#/$defs/event_type"}
+    },
+    "extension_rules": {
+      "type": "object",
+      "required": ["pattern", "allowed_for", "forbidden_for", "base_mapping_required", "may_change_policy_semantics"],
+      "properties": {
+        "pattern": {"const": "x-<namespace>-<name>"},
+        "allowed_for": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"enum": ["state_reason_code", "transition_reason_code", "event_action"]}
+        },
+        "forbidden_for": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"enum": ["project_state", "work_item_base_state", "event_type"]}
+        },
+        "base_mapping_required": {"const": true},
+        "may_change_policy_semantics": {"const": false}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "reason_list": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+    },
+    "event_type": {
+      "type": "object",
+      "required": ["event_type", "actions", "material_by_default"],
+      "properties": {
+        "event_type": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "actions": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
+        "material_by_default": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

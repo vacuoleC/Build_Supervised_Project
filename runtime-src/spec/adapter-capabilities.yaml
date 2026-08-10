@@ -1,0 +1,161 @@
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+status: frozen
+docs_verified_at: "2026-08-06"
+
+scope:
+  host_families: 4
+  logical_adapters: 5
+  ship_all_in_v0_1: true
+
+host_families:
+  - codex
+  - claude-code
+  - cline
+  - roo
+
+assurance_classes:
+  native_enforced: Host lifecycle hooks can intercept stop and request continuation.
+  owned_loop: The supervised integration owns the agent loop and can call continue.
+  guarded: Hooks can inject, observe, or block but cannot guarantee stop continuation.
+  advisory: Rules or model-selected tools provide guidance without lifecycle enforcement.
+
+activation_states:
+  - not_installed
+  - installed_inactive
+  - active_verified
+  - degraded
+  - incompatible
+  - disabled
+
+capability_keys:
+  project_discovery: Locate the project deterministically from a host event.
+  startup_context: Deliver controller recovery context at session or run start.
+  stop_interception: Intercept a normal model stop before the supervised objective is complete.
+  auto_continue: Cause the host to create another model turn without user input.
+  pre_compact_checkpoint: Run deterministic checkpoint logic before context compaction.
+  post_compact_recovery: Re-inject or rebuild controller context after compaction.
+  tool_pre_guard: Deny or constrain a tool call before side effects.
+  tool_post_observe: Observe tool completion and result status.
+  session_end_observe: Observe the end of the main session or run.
+
+runtime_report_rule:
+  formal_schema: ../src/supervised_project/resources/schemas/adapter-capability.schema.json
+  capability_values_after_probe: boolean
+  unknown_host_version_may_activate: false
+  classification_is_normative_for_compatibility: false
+  capability_vector_is_normative_for_compatibility: true
+  missing_required_capability: fail_closed
+
+adapters:
+  - adapter_id: codex
+    host_family: codex
+    host_surfaces: [desktop, cli]
+    assurance_class: native_enforced
+    integration_mode: native_hooks
+    tested_version_range: null
+    activation_before_baseline_test: incompatible
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: supported
+      auto_continue: supported
+      pre_compact_checkpoint: supported
+      post_compact_recovery: supported
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+    limitations:
+      - Exact project hook definitions require host trust before activation.
+      - Installed files alone do not imply active_verified.
+    installation_default: enabled_after_explicit_install_approval
+
+  - adapter_id: claude-code
+    host_family: claude-code
+    host_surfaces: [cli, desktop]
+    assurance_class: native_enforced
+    integration_mode: native_hooks
+    tested_version_range: null
+    activation_before_baseline_test: incompatible
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: supported
+      auto_continue: supported
+      pre_compact_checkpoint: supported
+      post_compact_recovery: supported
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+    limitations:
+      - Host stop-loop safeguards cap repeated continuation blocks.
+      - Each detected surface must pass its own capability probe.
+    installation_default: enabled_after_explicit_install_approval
+
+  - adapter_id: cline-sdk
+    host_family: cline
+    host_surfaces: [sdk, cli, kanban]
+    assurance_class: guarded
+    integration_mode: sdk_plugin
+    tested_version_range: null
+    activation_before_baseline_test: incompatible
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: probe_required
+      post_compact_recovery: probe_required
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+    limitations:
+      - v0.1 does not own the Cline Agent execution loop.
+      - A future owned-loop bridge is a CR-bound adapter architecture change.
+    installation_default: enabled_after_explicit_install_approval
+
+  - adapter_id: cline-ide
+    host_family: cline
+    host_surfaces: [vscode, jetbrains]
+    assurance_class: advisory
+    integration_mode: rules_bridge
+    tested_version_range: null
+    activation_before_baseline_test: incompatible
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: unsupported
+      post_compact_recovery: unsupported
+      tool_pre_guard: unsupported
+      tool_post_observe: unsupported
+      session_end_observe: unsupported
+    limitations:
+      - Current Cline SDK plugins do not apply to VS Code or JetBrains extensions.
+      - Rules are advisory and cannot claim complete supervision.
+    installation_default: enabled_after_explicit_install_approval
+
+  - adapter_id: roo-code
+    host_family: roo
+    host_surfaces: [vscode]
+    assurance_class: advisory
+    integration_mode: rules_bridge
+    tested_version_range: null
+    activation_before_baseline_test: incompatible
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: unsupported
+      post_compact_recovery: unsupported
+      tool_pre_guard: unsupported
+      tool_post_observe: unsupported
+      session_end_observe: unsupported
+    limitations:
+      - Roo Code announced that the extension shut down on 2026-05-15.
+      - The v0.1 artifact is a historical advisory rules bridge and cannot become active_verified.
+      - Experimental custom tools are opt-in and disabled by default.
+    custom_tool_installed_by_default: false
+    installation_default: enabled_after_explicit_install_approval

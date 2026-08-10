@@ -1,0 +1,105 @@
+## 一、身份、路径和所有权
+
+**1** 同意：统一 `skills/<project-slug>-controller/SKILL.md` + `name: <project-slug>-controller`
+**2** ★补充 同意：增加不可变 `project_uid`（UUID v4）。细节：
+- 在设计**冻结时**生成，写入冻结设计、`controller` 段、manifest、registry；
+- 每条账本记录、每份恢复载荷都携带；
+- `project_id`（可读名）与 `slug`（路径）允许受控修改；`slug` 变更影响控制器路径，需走 CR 并重新生成控制器路径（迁移），`project_uid` 永不变化。
+**3** A：拒绝生成，要求用户明确指定不同 slug。
+**4** A：禁止嵌套。同仓库多项目必须互不重叠（生成器校验项目根不相交）；Hook 不做"最近根"猜测。
+**5** 同意：manifest 全部 POSIX 相对路径；仅本机 registry 存规范化绝对路径。
+**6** A：`SKILL.md` 全部由生成器管理；用户内容放 `references/user-extensions.md`
+**7** 同意：六类不可覆盖（根目标/最终验收、权限与审批、状态机、Hook/恢复算法、安全限制、CR 边界）。补充实现细节：`user-extensions.md` 有独立 schema，只允许声明白名单字段（术语、操作习惯、说明），**从结构上防冲突**而非仅靠启动时检测；冲突时阻止启动并要求 CR。
+**8** 同意三级 hash drift 处理：
+- 核心/Schema/Hook 安全逻辑不一致 → `blocked/controller_integrity_mismatch`；
+- 未使用 Framework 的 bridge 不一致 → 警告 + 建议 repair；
+- 当前使用中的 bridge 不一致 → 阻止激活；
+- 用户扩展与运行期可变文件不进入 managed hash。
+
+## 二、CR、版本和更新
+
+**9** ★补充 同意该 CR 边界为完整清单。补充一条：**预算结构（层级/维度）变更**也入 CR；预算额度微调属运行时操作（`supervised budget set`），不入 CR。Module 内新 Event、Subtask 细化、低风险诊断无需 CR。此条同时闭合 QA3 冲突 2（C5/C10/B9 统一）。
+**10** 同意：保持 QA3 规则——按新 Event 候选记录，执行前要求用户确认；确认后归入当前 Module，拒绝则标注 `skipped_with_evidence`。
+**11** 同意四元组审批：`approval_id + action + CR_id + candidate_manifest_hash`；候选内容变化后旧批准自动失效（hash 不匹配即拒绝）。
+**12** 同意：更新后保持 `paused/review`，绝不自动进入 `active`。
+**13** 同意六版本分离。放置建议：
+- `controller_manifest.json`：`controller_revision`、`controller_spec_version`、`generator_version`、runtime pin；
+- `project_design.yaml`：`project_design_revision`；
+- `schemas/`：`schema_version`；
+- `runtime_version` 由全局包声明，manifest 记录 pin 与兼容范围。
+**14** A
+## 三、whatwedo、报告与恢复
+
+**15** 同意：`whatwedo.jsonl` 权威 + `whatwedo.md` 人类视图（可从 JSONL 重建）。此条**取代 QA3 G3 的 Markdown 容器格式**，闭合 QA3 冲突 5；双文件分裂问题由"单写入口 + md 只读生成"解决。
+**16** ★补充 同意所列字段，补充三个：
+- `reason_code`（状态转换必须带原因，E4 枚举）；
+- `actor`（user/agent/hook/remote_monitor）；
+- `commit_ref`（git hash，`derived` 语义沿用 F1 方案）。
+**17** 同意：账本只追加修正记录；md 生成区可重建；人工注释独立文件（`references/ledger-annotations.md`，按 record_id 键控），不进生成区。
+**18** 同意：唯一入口 `supervised ledger append`（lease + 文件锁）；Controller 不直接写账本与 md。
+**19** 同意：大证据只记相对路径/大小/SHA-256/生成者；外部对象记 URI/版本/内容哈希。
+**20** 同意：日志/账本/monitor/manifest 全链禁止密钥正文，只允许 secret reference + 脱敏调用信息。
+**21** 建议改为：**完整生成报告保存到受跟踪的 `artifacts/generation/<controller-revision>.json`**；`.logs/generation/` 可选作本地副本。理由：`.logs/` 是 git-ignored，生成报告是审计材料，需要跨机器/跨 clone 存在（换机器审查、事后审计）；`controller_manifest.json` 仍只描述当前生效版本。若你坚持 `.logs/`，至少保留报告摘要进 manifest。
+**22** 同意四层裁决：monitor = 当前状态真相；ledger = 历史证据，不凌驾 monitor；monitor 缺失/损坏/非法 → failsafe；runtime 据 ledger 生成恢复候选，未经验证不自动覆盖。
+**23** 同意：仅 `supervised repair/acknowledge` + 审批 ID 可解除 failsafe；Controller 无权删除闭锁；解除动作本身写入账本。
+
+## 四、专业 Skill 与通用能力
+
+**24** 同意四个触发条件（设计声明 mandatory / 高风险需专业验证 / 特定文件或框架须专用 Skill / 通用能力未通过确定性验证）。补充：同一能力**连续 N 次未通过验证**后才询问（默认 3 次，可配），避免对每个普通任务都询问。此条闭合 QA3 冲突 3。专业知识如生物学工具应该放入触发条件
+**25** 同意语义能力描述：`capability: pdf.inspect / required: true / preferred_provider: optional`，不把 Skill 名写死。
+**26** 同意三分支：
+- 安装已有 Skill：用户批准后 Controller 调用 installer；
+- 生成新 Skill：Controller 暂停（`blocked/missing_capability`），要求用户显式调用另一 Meta Skill；
+- 用户拒绝：存在可验证安全降级路径才继续，否则 blocked。
+
+## 五、付费 API 与宿主模型额度
+
+**27** 同意：付费审批只覆盖 Controller 主动发起的**外部服务调用**（脚本调 API、商业数据库、付费生成服务、按量计费云任务）；Codex/Claude 宿主推理额度不在审批范围，按 #32 能力边界声明。
+**28** 同意字段清单（provider、action/endpoint 范围、max_calls、单次成本上限、总成本上限、货币、有效期、数据敏感级别、是否允许重试、审批人、approval ID）。
+**29** A：无法给出可靠成本上界 → 逐次确认，或要求服务端存在硬消费上限。不采用估算执行，不采用仅计次。
+**30** ★修订 同意统一规则。注意：此条**修订 QA2 D12**——`budget_exhausted` 从 `paused` 改为 `blocked`。完整映射（写进决策账本）：
+
+| 情形 | 状态 |
+|---|---|
+| 用户主动停下 / 按计划延后 | `paused`（user_pause / scheduled） |
+| 无进展、无人值守超时 | `paused`（no_progress / unattended_timeout） |
+| 缺少资金、额度、许可、外部资源 | `blocked`（budget_exhausted / missing_permission / ...） |
+
+**31** 失败不计费，但是连续失败应触发保护机制
+**32** 同意能力边界四句：不保证额度耗尽瞬间写状态；恢复时经 lease 超时 + 未完成 intent 检测；有 quota 证据 → `blocked/host_model_quota_exhausted`；会话消失无明确原因 → `blocked/session_interrupted`。写入能力矩阵 limitation 段。
+**33** 同意：付费远程计算/GPU/云存储与 API 共用 `expenditure_approval` 模型，`resource_type` 区分（api/compute/storage/network）。
+## 六、安装、Framework 与多工作副本
+
+**34** 同意：`supervised install` 先输出 dry-run 清单，区分五类位置（项目内文件、用户级 Framework 配置、全局 registry、Hook 注册、PATH/命令入口）；任何项目外写入需明确批准。
+**35** 同意：install 只安装 manifest 已声明+生成+校验的 adapter；缺失 → 拒绝，绝不临时生成。
+**36** 同意：`supervised install --project <new-root> --repair` 更新 registry，同时校验 `project_uid` + manifest（manifest 内 POSIX 路径不变，仅 registry 绝对路径更新）。
+**37** 同意 v0.1 范围：多 clone 可安装；每 clone 有 `workspace_instance_id`；不承诺跨机器分布式锁；同一 `project_uid` 多写者 = unsupported，用户保证单写者。补充：远程作业监控归属当前持有主 lease 的 clone，其余 clone 只读。
+**38** 同意：uninstall 只移除本机 Hook + registry 绑定，绝不删除 Controller/设计/monitor/evidence；生成卸载报告（写入账本 + 本地文件）。
+**39** 同意：vendored core 默认关闭，仅用户明确要求（无包仓库环境 / 固定可复现 runtime）时生成。
+**40** 同意：所有 bridge/adapter/wrapper 入 `controller_manifest.json`，标记 Framework；当前 Framework 文件缺失 → 阻止运行；其他 Framework 缺失 → 仅警告。
+
+---
+
+## 预告：状态转换矩阵草稿（下一轮讨论用）
+
+| from | to | 允许主体 | 需批准 |
+|---|---|---|---|
+| draft | ready | user（冻结） | 是 |
+| ready | active | user | 是（激活） |
+| active | review | agent（事件完成） | 否（自动） |
+| review | complete | user | 是（验收） |
+| review | active | user/agent（返工） | 用户指明问题 |
+| active | paused | user / agent（no_progress、软限、无人值守超时） | 否（自动+记录） |
+| active | blocked | agent（缺外部资源） | 否（自动+记录） |
+| paused | active | user | 是（resume） |
+| blocked | ready | user/agent（解除后） | 是（确认解除） |
+| active | active_remote | agent（提交远程作业后） | 否 |
+| active_remote | active | agent（恢复本地工作） | 否 |
+| active_remote | review / blocked | agent | 否 |
+| active / active_remote | cancelling | user | 是（cancel） |
+| cancelling | cancelled | agent（确认终止） | 否 |
+| active | failed | agent（不可恢复失败） | 否（自动+记录） |
+| failed | active / ready | user/agent | 修复需执行→active；仅确认→ready |
+| any（非终态） | blocked | hook（failsafe/检测） | 否（自动+记录） |
+
+矩阵以 schema 形式进入 `state_transitions.yaml`，未列出的转换一律非法（QA2 E8）。

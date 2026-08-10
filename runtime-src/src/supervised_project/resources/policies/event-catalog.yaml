@@ -1,0 +1,171 @@
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+
+project_states:
+  - draft
+  - ready
+  - active
+  - active_remote
+  - review
+  - paused
+  - blocked
+  - failed
+  - cancelling
+  - cancelled
+  - complete
+
+work_item_base_states:
+  - not_started
+  - queued
+  - active
+  - awaiting_review
+  - paused
+  - blocked
+  - complete
+  - failed
+  - cancelled
+  - skipped_with_evidence
+  - superseded
+
+state_reason_groups:
+  ready:
+    - awaiting_activation
+  active:
+    - executing_local_work
+    - rework_in_progress
+  active_remote:
+    - remote_work_in_flight
+  review:
+    - awaiting_review
+    - awaiting_final_acceptance
+  paused:
+    - user_pause
+    - scheduled_pause
+    - no_progress
+    - unattended_timeout
+    - budget_exhausted
+    - host_model_quota_exhausted
+    - session_interrupted
+  blocked:
+    - multiple_blockers
+    - missing_information
+    - missing_permission
+    - environment_unavailable
+    - network_unavailable
+    - remote_state_unknown
+    - controller_integrity_mismatch
+    - state_corrupt
+    - lock_conflict
+    - hook_failure
+    - missing_capability
+    - cancellation_incomplete
+    - remote_infrastructure_failure
+    - repeated_external_failure
+  failed:
+    - no_safe_alternative
+    - unrecoverable_integrity_failure
+  cancelling:
+    - cancellation_requested
+    - cancellation_cleanup
+
+terminal_state_reasons:
+  cancelled:
+    - cancellation_complete
+  complete:
+    - accepted_complete
+
+transition_reason_codes:
+  - candidate_materialized
+  - user_activation
+  - remote_job_started
+  - remote_jobs_settled
+  - review_requested
+  - final_acceptance
+  - rework_requested
+  - pause_requested
+  - automatic_pause
+  - resumed
+  - blocker_detected
+  - blocker_resolved
+  - cancellation_requested
+  - cancellation_completed
+  - failure_declared
+  - repair_validated
+
+event_types:
+  - event_type: project_initialized
+    actions: [initialize]
+    material_by_default: true
+  - event_type: project_state_transition
+    actions: [transition]
+    material_by_default: true
+  - event_type: project_state_update
+    actions: [update_reason, update_focus, update_budget]
+    material_by_default: true
+  - event_type: work_item_event
+    actions: [create, queue, start, pause, block, resume, submit_review, complete, fail, cancel, skip_with_evidence, supersede]
+    material_by_default: true
+  - event_type: blocker_event
+    actions: [open, update, resolve, waive]
+    material_by_default: true
+  - event_type: remote_job_event
+    actions: [submit, observe, succeed, fail, request_cancel, cancel, mark_unknown]
+    material_by_default: true
+  - event_type: review_event
+    actions: [request, submit, accept, request_rework]
+    material_by_default: true
+  - event_type: approval_event
+    actions: [issue, consume, revoke, expire]
+    material_by_default: true
+  - event_type: directive_record
+    actions: [materialize]
+    material_by_default: true
+  - event_type: attestation_event
+    actions: [issue, supersede, invalidate]
+    material_by_default: true
+  - event_type: guard_evaluation
+    actions: [evaluate]
+    material_by_default: false
+  - event_type: budget_event
+    actions: [configure, warn, exhaust, reset]
+    material_by_default: true
+  - event_type: expenditure_event
+    actions: [record, adjust]
+    material_by_default: true
+  - event_type: change_request_event
+    actions: [open, approve, reject, apply, close]
+    material_by_default: true
+  - event_type: controller_generation
+    actions: [generate, validate, freeze]
+    material_by_default: true
+  - event_type: controller_integrity_event
+    actions: [verify, drift_detected, restore]
+    material_by_default: true
+  - event_type: installation_event
+    actions: [install, uninstall, verify, degrade]
+    material_by_default: false
+  - event_type: recovery_event
+    actions: [prepare, replay, repair, resume]
+    material_by_default: true
+  - event_type: cancellation_event
+    actions: [request, progress, complete]
+    material_by_default: true
+  - event_type: evidence_event
+    actions: [register, supersede]
+    material_by_default: true
+  - event_type: ledger_correction
+    actions: [correct]
+    material_by_default: true
+
+extension_rules:
+  pattern: x-<namespace>-<name>
+  allowed_for:
+    - state_reason_code
+    - transition_reason_code
+    - event_action
+  forbidden_for:
+    - project_state
+    - work_item_base_state
+    - event_type
+  base_mapping_required: true
+  may_change_policy_semantics: false

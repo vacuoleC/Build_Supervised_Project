@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/candidate-manifest.schema.json",
+  "title": "Generator candidate approval subject",
+  "type": "object",
+  "required": [
+    "schema_version", "candidate_id", "candidate_revision", "status", "project_uid",
+    "target_project_root", "candidate_content_hash", "controller_manifest_hash",
+    "generated_files", "planned_operations", "planned_file_operations_hash",
+    "validation_fingerprint", "generation_fingerprint", "validation_report_sha256",
+    "generation_report_sha256", "created_at", "updated_at", "manifest_hash"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "candidate_id": {"$ref": "#/$defs/uuid"},
+    "candidate_revision": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["generated", "validated", "validation-failed", "initialization-incomplete", "completed", "rejected"]},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "target_project_root": {"type": "string", "minLength": 1},
+    "candidate_content_hash": {"$ref": "#/$defs/sha256"},
+    "controller_manifest_hash": {"$ref": "#/$defs/sha256"},
+    "generated_files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/path"},
+      "additionalProperties": {"$ref": "#/$defs/sha256"}
+    },
+    "planned_operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/operation"}
+    },
+    "planned_file_operations_hash": {"$ref": "#/$defs/sha256"},
+    "validation_fingerprint": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "generation_fingerprint": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "validation_report_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "generation_report_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "manifest_hash": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "path": {"type": "string", "pattern": "^(?:\\.|(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+)$"},
+    "operation": {
+      "type": "object",
+      "required": ["action", "path", "classification", "current_sha256", "proposed_sha256", "owner"],
+      "properties": {
+        "action": {"enum": ["create", "update", "noop", "git_commit"]},
+        "path": {"$ref": "#/$defs/path"},
+        "classification": {"enum": ["absent", "unchanged_managed", "modified_managed", "user_owned", "path_type_conflict", "not_applicable"]},
+        "current_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "proposed_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "owner": {"enum": ["generator", "supervised-runtime"]}
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

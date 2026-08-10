@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/ledger-event.schema.json",
+  "title": "Hash-chained supervised project ledger event",
+  "description": "Canonicalized with RFC 8785 and hashed with SHA-256 while excluding record_hash itself.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "record_id",
+    "sequence",
+    "timestamp",
+    "project_uid",
+    "lifecycle_epoch",
+    "transaction_id",
+    "idempotency_key",
+    "event_type",
+    "action",
+    "actor",
+    "state_before",
+    "state_after",
+    "state_reason_code",
+    "transition_reason_code",
+    "module_uid",
+    "event_uid",
+    "subtask_uid",
+    "session_id",
+    "adapter_id",
+    "display_refs",
+    "approval_ids",
+    "evidence_refs",
+    "previous_record_hash",
+    "record_hash",
+    "commit_ref",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "record_id": {"$ref": "#/$defs/uuid"},
+    "sequence": {"type": "integer", "minimum": 1},
+    "timestamp": {"$ref": "#/$defs/timestamp"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "lifecycle_epoch": {"type": "integer", "minimum": 1},
+    "transaction_id": {"$ref": "#/$defs/uuid"},
+    "idempotency_key": {"type": "string", "minLength": 16, "maxLength": 256},
+    "event_type": {"$ref": "#/$defs/event_type"},
+    "action": {"type": "string", "pattern": "^(?:[a-z][a-z0-9_]*|x-[a-z0-9]+-[a-z0-9-]+)$"},
+    "actor": {
+      "type": "object",
+      "required": ["initiator", "requester", "writer"],
+      "properties": {
+        "initiator": {"enum": ["user", "agent", "hook", "remote_monitor", "system"]},
+        "requester": {"enum": ["cli", "controller", "hook", "remote-monitor", "meta-skill", "installer", "runtime-recovery"]},
+        "writer": {"const": "supervised-runtime"}
+      },
+      "additionalProperties": false
+    },
+    "state_before": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+    "state_after": {"oneOf": [{"$ref": "#/$defs/project_state"}, {"type": "null"}]},
+    "state_reason_code": {"oneOf": [{"type": "string", "pattern": "^(?:[a-z][a-z0-9_]*|x-[a-z0-9]+-[a-z0-9-]+)$"}, {"type": "null"}]},
+    "transition_reason_code": {"oneOf": [{"$ref": "#/$defs/transition_reason_code"}, {"type": "null"}]},
+    "module_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "event_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "subtask_uid": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "session_id": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+    "adapter_id": {"oneOf": [{"enum": ["codex", "claude-code", "cline-sdk", "cline-ide", "roo-code"]}, {"type": "null"}]},
+    "display_refs": {
+      "type": "object",
+      "required": ["module", "event", "subtask"],
+      "properties": {
+        "module": {"type": ["string", "null"]},
+        "event": {"type": ["string", "null"]},
+        "subtask": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "approval_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/uuid"}},
+    "evidence_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "previous_record_hash": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "record_hash": {"$ref": "#/$defs/sha256"},
+    "commit_ref": {"enum": ["derived", null]},
+    "payload": {"type": "object"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"event_type": {"const": "project_state_transition"}}, "required": ["event_type"]},
+      "then": {
+        "properties": {
+          "action": {"$ref": "#/$defs/action_transition"},
+          "state_before": {"$ref": "#/$defs/project_state"},
+          "state_after": {"$ref": "#/$defs/project_state"},
+          "transition_reason_code": {"$ref": "#/$defs/transition_reason_code"},
+          "payload": {
+            "required": ["transition_id"],
+            "properties": {"transition_id": {"type": "string", "pattern": "^TR-[0-9]{3}$"}}
+          }
+        }
+      }
+    },
+    {"if": {"properties": {"event_type": {"const": "project_initialized"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_initialize"}}}},
+    {"if": {"properties": {"event_type": {"const": "project_state_update"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_state_update"}}}},
+    {"if": {"properties": {"event_type": {"const": "work_item_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_work_item"}}}},
+    {"if": {"properties": {"event_type": {"const": "blocker_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_blocker"}}}},
+    {"if": {"properties": {"event_type": {"const": "remote_job_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_remote_job"}}}},
+    {"if": {"properties": {"event_type": {"const": "review_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_review"}}}},
+    {"if": {"properties": {"event_type": {"const": "approval_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_approval"}}}},
+    {"if": {"properties": {"event_type": {"const": "directive_record"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_directive"}}}},
+    {"if": {"properties": {"event_type": {"const": "attestation_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_attestation"}}}},
+    {"if": {"properties": {"event_type": {"const": "guard_evaluation"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_guard"}}}},
+    {"if": {"properties": {"event_type": {"const": "budget_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_budget"}}}},
+    {"if": {"properties": {"event_type": {"const": "expenditure_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_expenditure"}}}},
+    {"if": {"properties": {"event_type": {"const": "change_request_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_change_request"}}}},
+    {"if": {"properties": {"event_type": {"const": "controller_generation"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_controller_generation"}}}},
+    {"if": {"properties": {"event_type": {"const": "controller_integrity_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_integrity"}}}},
+    {"if": {"properties": {"event_type": {"const": "installation_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_installation"}}}},
+    {"if": {"properties": {"event_type": {"const": "recovery_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_recovery"}}}},
+    {"if": {"properties": {"event_type": {"const": "cancellation_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_cancellation"}}}},
+    {"if": {"properties": {"event_type": {"const": "evidence_event"}}, "required": ["event_type"]}, "then": {"properties": {"action": {"$ref": "#/$defs/action_evidence"}}}},
+    {
+      "if": {"properties": {"event_type": {"const": "ledger_correction"}}, "required": ["event_type"]},
+      "then": {
+        "properties": {
+          "action": {"$ref": "#/$defs/action_correction"},
+          "payload": {
+            "required": ["corrects_record_id", "correction_reason", "replacement_values"],
+            "properties": {
+              "corrects_record_id": {"$ref": "#/$defs/uuid"},
+              "correction_reason": {"type": "string", "minLength": 1},
+              "replacement_values": {"type": "object", "minProperties": 1}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "project_state": {"enum": ["draft", "ready", "active", "active_remote", "review", "paused", "blocked", "failed", "cancelling", "cancelled", "complete"]},
+    "event_type": {
+      "enum": [
+        "project_initialized",
+        "project_state_transition",
+        "project_state_update",
+        "work_item_event",
+        "blocker_event",
+        "remote_job_event",
+        "review_event",
+        "approval_event",
+        "directive_record",
+        "attestation_event",
+        "guard_evaluation",
+        "budget_event",
+        "expenditure_event",
+        "change_request_event",
+        "controller_generation",
+        "controller_integrity_event",
+        "installation_event",
+        "recovery_event",
+        "cancellation_event",
+        "evidence_event",
+        "ledger_correction"
+      ]
+    },
+    "transition_reason_code": {
+      "oneOf": [
+        {"enum": ["candidate_materialized", "user_activation", "remote_job_started", "remote_jobs_settled", "review_requested", "final_acceptance", "rework_requested", "pause_requested", "automatic_pause", "resumed", "blocker_detected", "blocker_resolved", "cancellation_requested", "cancellation_completed", "failure_declared", "repair_validated"]},
+        {"type": "string", "pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"}
+      ]
+    },
+    "extension_action": {"type": "string", "pattern": "^x-[a-z0-9]+-[a-z0-9-]+$"},
+    "action_initialize": {"oneOf": [{"const": "initialize"}, {"$ref": "#/$defs/extension_action"}]},
+    "action_transition": {"oneOf": [{"const": "transition"}, {"$ref": "#/$defs/extension_action"}]},
+    "action_state_update": {"oneOf": [{"enum": ["update_reason", "update_focus", "update_budget"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_work_item": {"oneOf": [{"enum": ["create", "queue", "start", "pause", "block", "resume", "submit_review", "complete", "fail", "cancel", "skip_with_evidence", "supersede"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_blocker": {"oneOf": [{"enum": ["open", "update", "resolve", "waive"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_remote_job": {"oneOf": [{"enum": ["submit", "observe", "succeed", "fail", "request_cancel", "cancel", "mark_unknown"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_review": {"oneOf": [{"enum": ["request", "submit", "accept", "request_rework"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_approval": {"oneOf": [{"enum": ["issue", "consume", "revoke", "expire"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_directive": {"oneOf": [{"const": "materialize"}, {"$ref": "#/$defs/extension_action"}]},
+    "action_attestation": {"oneOf": [{"enum": ["issue", "supersede", "invalidate"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_guard": {"oneOf": [{"const": "evaluate"}, {"$ref": "#/$defs/extension_action"}]},
+    "action_budget": {"oneOf": [{"enum": ["configure", "warn", "exhaust", "reset"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_expenditure": {"oneOf": [{"enum": ["record", "adjust"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_change_request": {"oneOf": [{"enum": ["open", "approve", "reject", "apply", "close"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_controller_generation": {"oneOf": [{"enum": ["generate", "validate", "freeze"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_integrity": {"oneOf": [{"enum": ["verify", "drift_detected", "restore"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_installation": {"oneOf": [{"enum": ["install", "uninstall", "verify", "degrade"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_recovery": {"oneOf": [{"enum": ["prepare", "replay", "repair", "resume"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_cancellation": {"oneOf": [{"enum": ["request", "progress", "complete"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_evidence": {"oneOf": [{"enum": ["register", "supersede"]}, {"$ref": "#/$defs/extension_action"}]},
+    "action_correction": {"oneOf": [{"const": "correct"}, {"$ref": "#/$defs/extension_action"}]}
+  },
+  "unevaluatedProperties": false
+}

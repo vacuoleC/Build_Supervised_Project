@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/transaction.schema.json",
+  "title": "Supervised runtime write-ahead transaction",
+  "description": "A recoverable CAS transaction joining approval consumption, monitor replacement, and ledger append under one transaction_id.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "transaction_id",
+    "project_uid",
+    "lifecycle_epoch",
+    "workspace_instance_id",
+    "lease_id",
+    "idempotency_key",
+    "expected_monitor_revision",
+    "operation",
+    "intent_hash",
+    "state",
+    "approval_consumptions",
+    "monitor_write",
+    "ledger_append",
+    "recovery",
+    "prepared_at",
+    "updated_at",
+    "committed_at",
+    "error"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "transaction_id": {"$ref": "#/$defs/uuid"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "lifecycle_epoch": {"type": "integer", "minimum": 1},
+    "workspace_instance_id": {"$ref": "#/$defs/uuid"},
+    "lease_id": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "idempotency_key": {"type": "string", "minLength": 16, "maxLength": 256},
+    "expected_monitor_revision": {"type": ["integer", "null"], "minimum": 0},
+    "operation": {
+      "enum": [
+        "initialize_project",
+        "transition_project",
+        "update_project_state",
+        "update_work_item",
+        "record_remote_observation",
+        "consume_approval",
+        "repair_state",
+        "append_audit_event"
+      ]
+    },
+    "intent_hash": {"$ref": "#/$defs/sha256"},
+    "state": {
+      "enum": [
+        "prepared",
+        "monitor_applied",
+        "ledger_applied",
+        "committed",
+        "aborted",
+        "ambiguous",
+        "initialization_incomplete"
+      ]
+    },
+    "approval_consumptions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["approval_id", "expected_used_count", "next_used_count", "applied"],
+        "properties": {
+          "approval_id": {"$ref": "#/$defs/uuid"},
+          "expected_used_count": {"type": "integer", "minimum": 0},
+          "next_used_count": {"type": "integer", "minimum": 1},
+          "applied": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "monitor_write": {
+      "type": "object",
+      "required": ["target_path", "temporary_path", "before_hash", "after_hash", "next_revision", "applied"],
+      "properties": {
+        "target_path": {"const": "monitor.yaml"},
+        "temporary_path": {"type": "string", "pattern": "^\\.logs/wal/[0-9a-fA-F-]+/monitor\\.yaml\\.tmp$"},
+        "before_hash": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "after_hash": {"$ref": "#/$defs/sha256"},
+        "next_revision": {"type": "integer", "minimum": 0},
+        "applied": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "ledger_append": {
+      "type": "object",
+      "required": ["target_path", "temporary_path", "record_id", "sequence", "record_hash", "offset_before", "offset_after", "applied"],
+      "properties": {
+        "target_path": {"const": "whatwedo.jsonl"},
+        "temporary_path": {"type": "string", "pattern": "^\\.logs/wal/[0-9a-fA-F-]+/ledger-event\\.json$"},
+        "record_id": {"$ref": "#/$defs/uuid"},
+        "sequence": {"type": "integer", "minimum": 1},
+        "record_hash": {"$ref": "#/$defs/sha256"},
+        "offset_before": {"type": "integer", "minimum": 0},
+        "offset_after": {"type": "integer", "minimum": 1},
+        "applied": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "recovery": {
+      "type": "object",
+      "required": ["attempts", "maximum_attempts", "last_attempt_at"],
+      "properties": {
+        "attempts": {"type": "integer", "minimum": 0},
+        "maximum_attempts": {"type": "integer", "minimum": 1},
+        "last_attempt_at": {"oneOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "prepared_at": {"$ref": "#/$defs/timestamp"},
+    "updated_at": {"$ref": "#/$defs/timestamp"},
+    "committed_at": {"oneOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]},
+    "error": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["code", "message", "recoverability"],
+          "properties": {
+            "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+            "message": {"type": "string", "minLength": 1},
+            "recoverability": {"enum": ["retryable", "repair_required", "manual_intervention"]}
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"state": {"const": "committed"}}, "required": ["state"]},
+      "then": {
+        "properties": {
+          "committed_at": {"$ref": "#/$defs/timestamp"},
+          "monitor_write": {"properties": {"applied": {"const": true}}},
+          "ledger_append": {"properties": {"applied": {"const": true}}},
+          "error": {"type": "null"}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"state": {"enum": ["aborted", "ambiguous", "initialization_incomplete"]}}, "required": ["state"]},
+      "then": {"properties": {"error": {"type": "object"}}}
+    },
+    {
+      "if": {"properties": {"state": {"const": "initialization_incomplete"}}, "required": ["state"]},
+      "then": {"properties": {"operation": {"const": "initialize_project"}}}
+    },
+    {
+      "if": {"properties": {"operation": {"const": "initialize_project"}}, "required": ["operation"]},
+      "then": {"properties": {"expected_monitor_revision": {"type": "null"}, "lease_id": {"type": "null"}}}
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "unevaluatedProperties": false
+}

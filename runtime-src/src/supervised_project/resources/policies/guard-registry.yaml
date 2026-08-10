@@ -1,0 +1,372 @@
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+guard_result_schema: ../schemas/guard-result.schema.json
+
+guards:
+  - id: G-CANDIDATE-FROZEN
+    kind: runtime
+    purpose: Candidate content and its manifest are immutable for the approved revision.
+    evaluator: runtime.candidate_frozen
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, artifact]}
+
+  - id: G-CANDIDATE-VALID
+    kind: validator
+    purpose: Every required candidate validation layer passed for the same manifest hash.
+    evaluator: validator.candidate_bundle
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report]}
+
+  - id: G-CANDIDATE-APPROVAL-BOUND
+    kind: runtime
+    purpose: Approval binds the exact candidate revision and candidate manifest hash.
+    evaluator: runtime.candidate_approval_binding
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [approval_record]}
+
+  - id: G-NO-LIVE-LEASE
+    kind: runtime
+    purpose: No unexpired competing primary-writer lease exists.
+    evaluator: runtime.no_live_lease
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-CONTROLLER-INTEGRITY
+    kind: runtime
+    purpose: Local managed controller files match the shared expected manifest hash.
+    evaluator: runtime.controller_integrity
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: block
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, artifact]}
+
+  - id: G-ADAPTER-CAPABILITIES
+    kind: runtime
+    purpose: The verified local capability vector covers every controller-required capability.
+    evaluator: runtime.adapter_capabilities
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, artifact]}
+
+  - id: G-NO-OPEN-BLOCKERS
+    kind: runtime
+    purpose: No required blocker remains open.
+    evaluator: runtime.no_open_blockers
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-REMOTE-JOB-RUNNING
+    kind: runtime
+    purpose: At least one registered remote job is in a running phase.
+    evaluator: runtime.remote_job_running
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-PROJECT-EXECUTION-ALLOWED
+    kind: runtime
+    purpose: Shared state and local qualifications permit execution.
+    evaluator: runtime.project_execution_allowed
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-NO-RUNNING-REMOTE-JOBS
+    kind: runtime
+    purpose: No registered remote job remains submitted or running.
+    evaluator: runtime.no_running_remote_jobs
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-LOCAL-WORK-REMAINS
+    kind: attestation
+    purpose: A safe local work path remains after remote jobs settle.
+    evaluator: attestation.local_work_remains
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation]}
+
+  - id: G-REVIEW-ENTRY-ALLOWED
+    kind: attestation
+    purpose: Review entry criteria and the intended review scope are satisfied.
+    evaluator: attestation.review_entry_allowed
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation]}
+
+  - id: G-REMOTE-JOBS-SAFE-WHILE-GATED
+    kind: runtime
+    purpose: In-flight remote jobs are observable and safe while local work is gated.
+    evaluator: runtime.remote_jobs_safe_while_gated
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: block
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-DIRECTIVE-BOUND
+    kind: runtime
+    purpose: The materialized user directive is bound to this action and transaction.
+    evaluator: runtime.directive_binding
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [approval_record, ledger_record]}
+
+  - id: G-COMPLETE-ACCEPTANCE
+    kind: attestation
+    purpose: Final acceptance criteria have passed for the reviewed project revision.
+    evaluator: attestation.complete_acceptance
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation, validator_report]}
+
+  - id: G-NO-UNRESOLVED-REMOTE-JOBS
+    kind: runtime
+    purpose: Every material remote job has a terminal, reconciled disposition.
+    evaluator: runtime.no_unresolved_remote_jobs
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-NO-UNBOUND-MATERIAL-RECORDS
+    kind: runtime
+    purpose: Every material ledger record requiring Git binding can be resolved from a commit trailer.
+    evaluator: runtime.no_unbound_material_records
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-REWORK-SCOPE-VALID
+    kind: attestation
+    purpose: Requested rework has an explicit bounded scope and acceptance target.
+    evaluator: attestation.rework_scope_valid
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation]}
+
+  - id: G-REMOTE-PAUSE-SAFE
+    kind: runtime
+    purpose: Remote jobs can remain observable or be safely cancelled while paused.
+    evaluator: runtime.remote_pause_safe
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-AUTOMATIC-PAUSE-ALLOWED
+    kind: runtime
+    purpose: Policy thresholds permit a non-user automatic pause.
+    evaluator: runtime.automatic_pause_allowed
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact]}
+
+  - id: G-PAUSE-IS-SCHEDULED
+    kind: runtime
+    purpose: The current pause carries a valid scheduled-resume scope.
+    evaluator: runtime.pause_is_scheduled
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, approval_record]}
+
+  - id: G-SCHEDULED-RESUME-DUE
+    kind: runtime
+    purpose: The approved resume timestamp is due under a monotonic-safe clock check.
+    evaluator: runtime.scheduled_resume_due
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact]}
+
+  - id: G-PREAUTHORIZATION-VALID
+    kind: runtime
+    purpose: Preauthorization is unexpired, unrevoked, in scope, and has remaining uses.
+    evaluator: runtime.preauthorization_valid
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [approval_record]}
+
+  - id: G-ACTOR-PAIR-VALID
+    kind: runtime
+    purpose: Initiator and requester form an allowed pair for the requested transition.
+    evaluator: runtime.actor_pair_valid
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-BLOCK-EVIDENCE-VALID
+    kind: validator
+    purpose: Blocker records are well-formed, evidenced, and identify resolution requirements.
+    evaluator: validator.block_evidence
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report, artifact]}
+
+  - id: G-CANCELLATION-INCOMPLETE
+    kind: attestation
+    purpose: Cancellation cannot safely finish and the unresolved work is explicitly evidenced.
+    evaluator: attestation.cancellation_incomplete
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation]}
+
+  - id: G-BLOCKERS-RESOLVED
+    kind: validator
+    purpose: Every required blocker is resolved or validly waived.
+    evaluator: validator.blockers_resolved
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report, ledger_record]}
+
+  - id: G-RESUME-TARGET
+    kind: runtime
+    purpose: The requested state equals the resume target captured when blocking began.
+    evaluator: runtime.resume_target
+    parameters_schema:
+      type: object
+      required: [expected]
+      properties: {expected: {enum: [ready, paused, review, cancelling]}}
+      additionalProperties: false
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-CANCELLATION-COMPLETE
+    kind: validator
+    purpose: Required local and remote cancellation cleanup has a reconciled terminal report.
+    evaluator: validator.cancellation_complete
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report, artifact]}
+
+  - id: G-NO-SAFE-ALTERNATIVE
+    kind: attestation
+    purpose: No alternative event, declared degradation path, or compatible capability can safely continue the project.
+    evaluator: attestation.no_safe_alternative
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [attestation, validator_report]}
+
+  - id: G-REPAIR-VALIDATED
+    kind: validator
+    purpose: Repair output restores schema, hash-chain, and transaction invariants.
+    evaluator: validator.repair
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report]}
+
+  - id: G-RECOVERY-TARGET
+    kind: runtime
+    purpose: The requested state equals the recovery target captured on failure.
+    evaluator: runtime.recovery_target
+    parameters_schema:
+      type: object
+      required: [expected]
+      properties: {expected: {enum: [ready, paused]}}
+      additionalProperties: false
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-PARENT-ACTIVE
+    kind: runtime
+    purpose: The direct parent work item is active.
+    evaluator: runtime.parent_active
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-DEPENDENCIES-SATISFIED
+    kind: runtime
+    purpose: Every required dependency has an acceptable completion disposition.
+    evaluator: runtime.dependencies_satisfied
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-CHILDREN-ACCEPTABLE
+    kind: runtime
+    purpose: Required children are terminal with dispositions acceptable for parent completion.
+    evaluator: runtime.children_acceptable
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact, ledger_record]}
+
+  - id: G-ACCEPTANCE-PASSED
+    kind: validator
+    purpose: Version-fixed acceptance validators passed for the work item subject hash.
+    evaluator: validator.acceptance
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report]}
+
+  - id: G-REPLACEMENT-BOUND
+    kind: runtime
+    purpose: A superseded work item names its replacement or approved change request.
+    evaluator: runtime.replacement_bound
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [approval_record, ledger_record]}
+
+  - id: G-LOCAL-WRITER-AVAILABLE
+    kind: runtime
+    purpose: The local workspace owns the primary lease and no other local item owns it.
+    evaluator: runtime.local_writer_available
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 0, accepted_types: [runtime_fact]}
+
+  - id: G-SKIP-DISPOSITION-VALID
+    kind: validator
+    purpose: Skip evidence and any required approval satisfy the work-item policy.
+    evaluator: validator.skip_disposition
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: deny
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [validator_report, approval_record]}
+
+  - id: G-MONITOR-HASH-VALID
+    kind: runtime
+    purpose: The monitor bytes are readable and match the hash expected by the active transaction or ledger head.
+    evaluator: runtime.monitor_hash_valid
+    parameters_schema: {type: object, properties: {}, additionalProperties: false}
+    default_on_failure: failsafe
+    indeterminate_effect: use_default_on_failure
+    evidence_policy: {minimum_refs: 1, accepted_types: [runtime_fact, artifact]}

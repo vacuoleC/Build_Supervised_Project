@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/hook-recovery.schema.json",
+  "title": "Host-neutral supervised recovery payload",
+  "description": "Carries only project location and recovery context. It never selects Module, Event, Subtask, or business alternatives.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "payload_id",
+    "project_uid",
+    "workspace_instance_id",
+    "project_root",
+    "controller_skill_path",
+    "controller_manifest_hash",
+    "adapter_id",
+    "session_id",
+    "hook_event",
+    "monitor_revision",
+    "project_state",
+    "reentry_token",
+    "expires_at",
+    "recovery_command",
+    "capability_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "payload_id": {"$ref": "#/$defs/uuid"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "workspace_instance_id": {"$ref": "#/$defs/uuid"},
+    "project_root": {"type": "string", "minLength": 1},
+    "controller_skill_path": {"$ref": "#/$defs/relative_path"},
+    "controller_manifest_hash": {"$ref": "#/$defs/sha256"},
+    "adapter_id": {"enum": ["codex", "claude-code", "cline-sdk", "cline-ide", "roo-code"]},
+    "session_id": {"type": "string", "minLength": 1},
+    "hook_event": {"type": "string", "minLength": 1},
+    "monitor_revision": {"type": "integer", "minimum": 0},
+    "project_state": {"enum": ["ready", "active", "active_remote", "review", "paused", "blocked", "cancelling", "cancelled", "complete", "failed"]},
+    "reentry_token": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "recovery_command": {"type": "string", "minLength": 1},
+    "capability_digest": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "relative_path": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$"}
+  },
+  "additionalProperties": false
+}

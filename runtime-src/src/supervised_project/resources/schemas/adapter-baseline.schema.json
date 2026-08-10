@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/adapter-baseline.schema.json",
+  "title": "Packaged adapter expectation baseline",
+  "type": "object",
+  "required": ["schema_version", "catalog_version", "status", "source", "adapters"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "catalog_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "status": {"const": "frozen-source-snapshot"},
+    "source": {"const": "spec/adapter-capabilities.yaml"},
+    "adapters": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "adapter_id",
+          "host_family",
+          "host_surfaces",
+          "assurance_class",
+          "integration_mode",
+          "tested_version_range",
+          "docs_verified_at",
+          "contract_version",
+          "product_status",
+          "version_commands",
+          "install_assets",
+          "expected_capabilities"
+        ],
+        "properties": {
+          "adapter_id": {"enum": ["codex", "claude-code", "cline-sdk", "cline-ide", "roo-code"]},
+          "host_family": {"enum": ["codex", "claude-code", "cline", "roo"]},
+          "host_surfaces": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["desktop", "cli", "sdk", "kanban", "vscode", "jetbrains"]}
+          },
+          "assurance_class": {"enum": ["native_enforced", "guarded", "advisory"]},
+          "integration_mode": {"enum": ["native_hooks", "sdk_plugin", "rules_bridge"]},
+          "tested_version_range": {"type": ["string", "null"], "minLength": 1},
+          "docs_verified_at": {"type": "string", "format": "date"},
+          "contract_version": {"type": "string", "minLength": 1},
+          "product_status": {"enum": ["active", "retired"]},
+          "version_commands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["command", "args"],
+              "properties": {
+                "command": {"type": "string", "minLength": 1},
+                "args": {"type": "array", "items": {"type": "string"}}
+              },
+              "additionalProperties": false
+            }
+          },
+          "install_assets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["package_source", "project_source", "target", "category"],
+              "properties": {
+                "package_source": {"$ref": "#/$defs/relative_path"},
+                "project_source": {"$ref": "#/$defs/relative_path"},
+                "target": {"$ref": "#/$defs/relative_path"},
+                "category": {"enum": ["project_file", "user_framework_config", "hook_registration"]}
+              },
+              "additionalProperties": false
+            }
+          },
+          "expected_capabilities": {
+            "type": "object",
+            "required": ["project_discovery", "startup_context", "stop_interception", "auto_continue", "pre_compact_checkpoint", "post_compact_recovery", "tool_pre_guard", "tool_post_observe", "session_end_observe"],
+            "properties": {
+              "project_discovery": {"enum": ["supported", "unsupported", "probe_required"]},
+              "startup_context": {"enum": ["supported", "unsupported", "probe_required"]},
+              "stop_interception": {"enum": ["supported", "unsupported", "probe_required"]},
+              "auto_continue": {"enum": ["supported", "unsupported", "probe_required"]},
+              "pre_compact_checkpoint": {"enum": ["supported", "unsupported", "probe_required"]},
+              "post_compact_recovery": {"enum": ["supported", "unsupported", "probe_required"]},
+              "tool_pre_guard": {"enum": ["supported", "unsupported", "probe_required"]},
+              "tool_post_observe": {"enum": ["supported", "unsupported", "probe_required"]},
+              "session_end_observe": {"enum": ["supported", "unsupported", "probe_required"]}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "relative_path": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$"
+    }
+  },
+  "unevaluatedProperties": false
+}

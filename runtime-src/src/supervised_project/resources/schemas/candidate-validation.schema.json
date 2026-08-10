@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/candidate-validation.schema.json",
+  "title": "Five-layer candidate validation report",
+  "type": "object",
+  "required": ["schema_version", "candidate_id", "candidate_revision", "candidate_content_hash", "candidate_manifest_hash", "result", "layers", "generated_at"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "candidate_id": {"type": "string", "format": "uuid"},
+    "candidate_revision": {"type": "integer", "minimum": 1},
+    "candidate_content_hash": {"$ref": "#/$defs/sha256"},
+    "candidate_manifest_hash": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "result": {"enum": ["pass", "fail"]},
+    "layers": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["id", "result", "checks"],
+        "properties": {
+          "id": {"enum": ["json_schema", "cross_file_invariants", "managed_hashes", "runtime_simulation", "adapter_simulation"]},
+          "result": {"enum": ["pass", "fail"]},
+          "checks": {"type": "array", "items": {"type": "object"}},
+          "error_code": {"type": "string"},
+          "message": {"type": "string"},
+          "details": {"type": "object"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "generated_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/approval-policies.schema.json",
+  "title": "Approval policy catalog",
+  "type": "object",
+  "required": ["schema_version", "catalog_version", "approval_record_schema", "policies", "atomicity_rule"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "catalog_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "approval_record_schema": {"const": "../schemas/approval-record.schema.json"},
+    "policies": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {"$ref": "#/$defs/policy"}
+    },
+    "atomicity_rule": {
+      "type": "object",
+      "required": ["shared_transaction_id", "joined_operations", "partial_consumption_forbidden"],
+      "properties": {
+        "shared_transaction_id": {"const": true},
+        "joined_operations": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"enum": ["approval_consumption", "monitor_mutation", "ledger_append"]}
+        },
+        "partial_consumption_forbidden": {"const": true}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "required": ["type", "record_required", "reusable_default", "allowed_actions", "binding_rules", "expiry_rule", "consumption_rule"],
+      "properties": {
+        "type": {"enum": ["none", "explicit", "preauthorized", "user-directive", "cr-bound"]},
+        "record_required": {"type": "boolean"},
+        "reusable_default": {"type": "boolean"},
+        "allowed_actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"}
+        },
+        "binding_rules": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "expiry_rule": {"type": "string", "minLength": 1},
+        "consumption_rule": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/frozen-design.schema.json",
+  "title": "Supervised frozen project design",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_uid",
+    "project_id",
+    "project_slug",
+    "project_design_revision",
+    "controller_revision",
+    "root_goal",
+    "final_acceptance",
+    "inputs",
+    "deliverables",
+    "environments",
+    "network_permissions",
+    "permissions",
+    "budgets",
+    "governance",
+    "modules",
+    "framework_adapters",
+    "unresolved_non_blocking_items",
+    "domain_designs"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "project_id": {"type": "string", "minLength": 1},
+    "project_slug": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+    "project_design_revision": {"type": "integer", "minimum": 1},
+    "controller_revision": {"type": "integer", "minimum": 1},
+    "root_goal": {"type": ["string", "object"], "minLength": 1},
+    "final_acceptance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "input_id", "path_or_reference", "format", "scale", "schema",
+          "provenance", "license", "version", "sha256", "read_only", "sensitivity"
+        ],
+        "properties": {
+          "input_id": {"type": "string", "minLength": 1},
+          "path_or_reference": {"type": "string", "minLength": 1},
+          "format": {"type": "string", "minLength": 1},
+          "scale": {"type": ["string", "integer"]},
+          "schema": {"type": ["string", "null"]},
+          "provenance": {"type": "string", "minLength": 1},
+          "license": {"type": "string"},
+          "version": {"type": ["string", "null"]},
+          "sha256": {"anyOf": [{"type": "string", "pattern": "^[a-f0-9]{64}$"}, {"type": "null"}]},
+          "read_only": {"type": "boolean"},
+          "sensitivity": {"enum": ["public", "internal", "restricted", "confidential"]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "deliverables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "deliverable_uid", "format", "target_path", "required",
+          "acceptance_criteria", "validators", "review_policy", "evidence_requirements"
+        ],
+        "properties": {
+          "deliverable_uid": {"$ref": "#/$defs/uuid"},
+          "format": {"type": "string", "minLength": 1},
+          "target_path": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "acceptance_criteria": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "validators": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "review_policy": {"type": "string"},
+          "evidence_requirements": {"type": "array", "items": {"type": "string", "minLength": 1}}
+        },
+        "additionalProperties": false
+      }
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "environment_id", "environment_type", "os", "shell", "host_alias",
+          "connection_method", "project_path", "writable_paths", "interpreter",
+          "environment_manager", "resources", "responsibility",
+          "data_retention_policy", "path_mappings", "credential_references",
+          "network_policy_ref"
+        ],
+        "properties": {
+          "environment_id": {"type": "string", "minLength": 1},
+          "environment_type": {"enum": ["control", "persistence", "compute", "data", "publish"]},
+          "os": {"type": "string", "minLength": 1},
+          "shell": {"type": "string"},
+          "host_alias": {"type": "string"},
+          "connection_method": {"enum": ["local", "ssh", "slurm", "container", "wsl", "other"]},
+          "project_path": {"type": "string"},
+          "writable_paths": {"type": "array", "items": {"type": "string"}},
+          "interpreter": {"type": "string"},
+          "environment_manager": {"enum": ["conda", "uv", "venv", "container", "wsl", "other"]},
+          "resources": {
+            "type": "object",
+            "required": ["cpu", "gpu", "memory", "disk"],
+            "properties": {
+              "cpu": {"type": ["string", "integer"]},
+              "gpu": {"type": ["string", "integer"]},
+              "memory": {"type": ["string", "integer"]},
+              "disk": {"type": ["string", "integer"]}
+            },
+            "additionalProperties": false
+          },
+          "responsibility": {"type": "string"},
+          "data_retention_policy": {"type": "string"},
+          "path_mappings": {"type": "array", "items": {"type": "object"}},
+          "credential_references": {"type": "array", "items": {"type": "string"}},
+          "network_policy_ref": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "network_permissions": {
+      "type": "object",
+      "required": [
+        "literature_and_web_search", "public_data_download", "free_api", "paid_api",
+        "dependency_installation", "private_remote_service", "project_data_upload",
+        "remote_compute_start"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z_]+$": {
+          "type": "object",
+          "required": ["allowed_scope", "data_level", "approval_rule"],
+          "properties": {
+            "allowed_scope": {"type": "array", "items": {"type": "string"}},
+            "data_level": {"type": "string"},
+            "approval_rule": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "required": ["filesystem", "commands", "dependency_changes", "external_side_effects"],
+      "properties": {
+        "filesystem": {"type": "array", "items": {"type": "string"}},
+        "commands": {"type": "array", "items": {"type": "string"}},
+        "dependency_changes": {"type": "array", "items": {"type": "string"}},
+        "external_side_effects": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "budgets": {
+      "type": "object",
+      "required": ["time", "attempts", "tokens", "money", "storage", "compute", "network"],
+      "properties": {
+        "time": {"type": ["string", "integer"]},
+        "attempts": {"type": ["string", "integer"]},
+        "tokens": {"type": ["string", "integer"]},
+        "money": {"type": ["string", "integer"]},
+        "storage": {"type": ["string", "integer"]},
+        "compute": {"type": ["string", "integer"]},
+        "network": {"type": ["string", "integer"]}
+      },
+      "additionalProperties": false
+    },
+    "governance": {
+      "type": "object",
+      "required": ["review_rules", "pause_rules", "cancellation_rules", "recovery_rules", "change_request_rules"],
+      "properties": {
+        "review_rules": {"type": "array", "items": {"type": "object"}},
+        "pause_rules": {"type": "array", "items": {"type": "object"}},
+        "cancellation_rules": {"type": "array", "items": {"type": "object"}},
+        "recovery_rules": {"type": "array", "items": {"type": "object"}},
+        "change_request_rules": {"type": "array", "items": {"type": "object"}}
+      },
+      "additionalProperties": false
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "module_id", "module_uid", "goal", "acceptance_criteria", "dependencies",
+          "environment_ids", "deliverable_uids", "permission_scope", "budget_scope", "events"
+        ],
+        "properties": {
+          "module_id": {"type": "string", "minLength": 1},
+          "module_uid": {"$ref": "#/$defs/uuid"},
+          "goal": {"type": "string", "minLength": 1},
+          "acceptance_criteria": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "dependencies": {"type": "array", "items": {"type": "string"}},
+          "environment_ids": {"type": "array", "items": {"type": "string"}},
+          "deliverable_uids": {"type": "array", "items": {"$ref": "#/$defs/uuid"}},
+          "permission_scope": {"type": "array", "items": {"type": "string"}},
+          "budget_scope": {"type": "array", "items": {"type": "string"}},
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["event_id", "goal", "inputs", "outputs", "acceptance_criteria", "dependencies", "split_rule", "first_wave_subtasks"],
+              "properties": {
+                "event_id": {"type": "string", "minLength": 1},
+                "goal": {"type": "string", "minLength": 1},
+                "inputs": {"type": "array", "items": {"type": "string"}},
+                "outputs": {"type": "array", "items": {"type": "string"}},
+                "acceptance_criteria": {"type": "array", "items": {"type": "string"}},
+                "dependencies": {"type": "array", "items": {"type": "string"}},
+                "split_rule": {"type": "string"},
+                "first_wave_subtasks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["subtask_id", "action", "acceptance_criteria"],
+                    "properties": {
+                      "subtask_id": {"type": "string", "minLength": 1},
+                      "action": {"type": "string", "minLength": 1},
+                      "acceptance_criteria": {"type": "array", "items": {"type": "string"}}
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "framework_adapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["adapter_id", "required", "required_capabilities"],
+        "properties": {
+          "adapter_id": {"enum": ["codex", "claude-code", "cline-sdk", "cline-ide", "roo-code"]},
+          "required": {"type": "boolean"},
+          "required_capabilities": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"enum": [
+              "project_discovery", "startup_context", "stop_interception", "auto_continue",
+              "pre_compact_checkpoint", "post_compact_recovery", "tool_pre_guard",
+              "tool_post_observe", "session_end_observe"
+            ]}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "unresolved_non_blocking_items": {"type": "array", "items": {"type": "object"}},
+    "domain_designs": {"type": "object"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "supervised-project-cline-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "cline": {
+    "plugins": [
+      {
+        "paths": ["./index.js"],
+        "capabilities": ["hooks"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+guard_id: G-NO-SAFE-ALTERNATIVE
+guard_registry_version: 0.1.0
+kind: attestation
+result: pass
+evaluated_at: "2026-08-05T00:00:00Z"
+evaluator:
+  id: build-supervised-project
+  implementation: attestation.no_safe_alternative
+  version: 0.1.0
+subject_hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+evidence_refs:
+  - evidence/alternative-search.json
+details_code: alternatives_exhausted

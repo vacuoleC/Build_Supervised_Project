@@ -1,0 +1,29 @@
+# QA10 final review
+
+Recorded from the user conversation on 2026-08-05. This review supersedes the
+ambiguous wording in QA10 while preserving QA10 itself as an unmodified source.
+
+## User confirmation
+
+1. 适配器表述——`host_families: 4 + logical_adapters: 5 +
+   ship_all_in_v0_1: true` 这个三元组是对的：Codex、Claude Code、Cline、Roo
+   是 4 个宿主产品家族；Cline 因官方能力差异拆出 `cline-sdk` 与
+   `cline-ide`，共 5 个逻辑适配器；v0.1 全部提供，但保证等级不同
+   （`native_enforced / native_enforced / guarded / advisory / advisory`）。
+   之前“四个都提供”的说法混淆了宿主家族与逻辑适配器两个概念。
+2. 能力字段数——`use_formal_schema_instead_of_fixed_field_count: true` 是对的。
+   Q10-05 的字段列举与“14 字段”不符；删除数量承诺，以正式 schema 为准。
+3. 用户确认 `qa10_final` YAML 与此前讨论一致，并授权继续提问或请求执行授权。
+
+## Accepted qa10_final values
+
+- repository_path: `D:\coding\supervised-project`
+- initialize_git_if_missing: true
+- skill_source_path: `D:\coding\supervised-project\skill\build-supervised-project`
+- install_skill_after_validation: false
+- implementation_authorized_after_QA10: true
+- delivery_mode: staged_review
+- license: MIT
+- cline_owned_loop_in_v0_1: false
+- roo_custom_tool_installed_by_default: false
+- archive_QA1_through_QA10: true

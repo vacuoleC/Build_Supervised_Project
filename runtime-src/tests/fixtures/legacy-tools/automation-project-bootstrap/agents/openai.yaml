@@ -1,0 +1,4 @@
+interface:
+  display_name: "Automation Project Bootstrap"
+  short_description: "Initialize auditable project automation"
+  default_prompt: "Use $automation-project-bootstrap to prepare this project for supervised automation."

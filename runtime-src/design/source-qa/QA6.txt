@@ -1,0 +1,200 @@
+# QA6 参考回答：状态机最终闭合、工作项生命周期、monitor/ledger 事务
+
+
+---
+
+## A 组：项目状态机最后闭合
+
+**A1** 同意：取消统一经过 `cancelling`：
+```text
+draft → 直接丢弃候选区（无正式项目转换）
+ready/active/active_remote/review/paused/blocked/failed → cancelling → cancelled
+```
+删除所有正式状态直入 `cancelled` 的边；即使 ready 项目无副作用也快速经过 cancelling，保证统一取消报告。
+
+**A2** 同意：从 `state_transitions.yaml` **删除** `any(non-terminal) → blocked`，替换为独立 failsafe 规则：
+- monitor 合法：Hook 可请求合法 `source → blocked`；
+- monitor 非法：只写 failsafe latch，显示 `effective_state: blocked`；
+- repair 后再产生正式恢复记录。
+
+**A3** 同意四字段：`initiator / requester / writer / approval_id`；只有 `supervised-runtime` 能写正式 monitor 和 ledger。**补充**：`writer` 恒为 `supervised-runtime`，故 schema 中作为常量而非可填字段——写者身份由 runtime 自身保证，字段冗余反而制造伪造空间。
+
+**A4** 同意七步事务顺序：候选冻结验证 → 用户批准 candidate manifest hash → 实例化 → monitor 首次出现为 ready → genesis ledger → 精确 stage + 初始化 commit → `derived commit_ref` 关联。`draft → ready` 前置 guard = "候选冻结、验证通过且批准有效"，初始化 commit 是事务效果非前置条件。
+
+**A5** 同意修订：`active_remote` = 项目当前允许继续执行 **且** 至少一个受监管远程作业 submitted/running。review / paused / blocked / cancelling 中可有运行中 `remote_jobs[]`，但项目状态不叫 active_remote；这些状态若有远程作业，须满足监控/付费/取消守卫。
+
+**A6** 同意：remote monitor 可报告 job 事实状态；按预冻结确定性策略请求 blocked；替代路径需业务判断时只唤醒 Controller；runtime 只校验合法性，不替代 Controller 判断可替代性。
+
+**A7** 同意 complete 八项 guard：所有 required acceptance criteria 通过、required 工作项处于允许终态、skipped/cancelled/superseded 有合法批准或设计依据、无开放 blocker、无未处置远程作业、无未决 CR/review、证据完整、用户 final acceptance approval。
+
+**A8** 同意：`failed` 保存 `failed_from + recovery_target`；执行中失败修复 → paused；激活前完整性失败修复 → ready；禁止配置随意指定 active；用户 resume 后才执行。
+
+## W 组：Module、Event、Subtask 工作项
+
+**W1** 同意统一基础枚举 11 个：`not_started / queued / active / awaiting_review / paused / blocked / complete / failed / cancelled / skipped_with_evidence / superseded`，按类型限制子集（Module 通常不用 queued，Subtask 通常不用 superseded）。
+
+**W2** 同意修正方向：子项启动需父项 active 且依赖满足；Event 完成需全部 required Subtask 处于允许终态且验收通过；Module 完成同理；父项完成后不得新增普通子项（重开或 CR）；子项失败不立即令父项失败，Controller 可创建替代方案。
+
+**W3** 同意三特殊终态定义：`skipped_with_evidence`（未执行，有记录理由）、`cancelled`（已开始或有副作用后终止）、`superseded`（被新工作项/设计版本替代，记录 `superseded_by`）。均非 complete，但明确批准后可满足父项"允许终态"。
+
+**W4** 同意自决矩阵：`not_started → queued → active → complete` 满足 guard 可自决；`active → blocked/paused/failed` 可自动但记录证据；required 项 skipped/cancelled 需用户批准；optional 项 skipped 可自决记录；Module superseded 必须 CR；Event/Subtask superseded 不扩大 Module 范围时可自决但指向替代项。
+
+**W5** 同意传播规则：单工作项 blocked 而其他可执行 → 项目保持 active/active_remote；所有可执行路径被外部阻断 → 项目 blocked；单工作项 failed 有安全替代 → 项目继续；required 项失败无替代 → 项目 failed；工作项 paused 不自动令项目 paused（除非无其他可推进工作）。
+
+**W6** 同意：`item_uid`（UUID 不变）+ `display_id`（可调整）+ `revision` + `parent_uid` + `supersedes`。
+
+**W7** 同意依赖表示：Module 间 `depends_on_module_uids[]` 构成 DAG；Event 在 Module 内成树 + 同 Module 横向 `depends_on_event_uids[]`；Subtask 默认只依赖同 Event Subtask；**跨 Module 的 Event/Subtask 依赖禁止直接建立**（提升为 Module 依赖或 CR）。
+
+**W8** 同意：候选 Event 两阶段——`proposed`（候选对象状态，不入正式枚举）→ 用户确认 → `not_started`；拒绝记录 candidate outcome 为 `skipped_with_evidence` 但不伪装成正式执行过的 Event。
+
+**W9** 同意 `focus` + `active_work_items[]`；v0.1 只允许一个本地写执行流，可多个远程 in-flight。**补充**：本地写执行流所有权随主 lease 绑定，`active_work_items` 中 `execution_mode: local` 的项在同一时刻最多一个。
+
+**W10** 同意：remote job 必含 `owner_item_uid`（+ remote_job_uid / provider / external_job_id / workspace_instance_id / lease_owner / status / cost_approval_id / evidence_refs）；无 `owner_item_uid` 不得提交。
+
+**W11** 同意关系链：审查工作项先 `awaiting_review` → 项目进 `review` → 审查通过工作项 complete 或重新 active → 项目按剩余工作进 active 或 complete；项目 review 时记录 `review_item_uids[]`。
+
+## T 组：monitor、ledger 与事务
+
+**T1** 同意维持低频/高频分离：monitor.yaml 低频语义；`.logs/lease.json` 高频 lease/heartbeat；`.logs/remote/` 高频远程进度；ledger 只记实质事件；monitor 只在远程作业阶段变化时更新。**补充**：项目级状态如 paused/blocked/review 时，monitor 的 `active_work_items[]` 与 `remote_jobs[]` 显示为"仍在运行但受状态门控"，由状态字段与工作项状态共同表达，无需新增字段。
+
+**T2** 同意 CAS：每次 transition/update 带 `expected_monitor_revision / transaction_id / lease_id / idempotency_key`；revision 不匹配拒绝；重复 idempotency key 返回原结果。
+
+**T3** 同意八步 WAL 事务。**补充**：第 7 步"崩溃恢复补齐"不能无限重试——journal 状态无法安全判定时**触发 failsafe**（与 A2 一致），避免在损坏状态下自行修复造成二次漂移。
+
+**T4** 同意 ledger 进入清单（reason_code 实质变化、focus/active work item 改变、remote job 阶段变化、budget/approval/blocker 变化、install/repair/uninstall、integrity 变化）；不进入（heartbeat、高频进度、重复读取、无语义时间戳刷新）。
+
+**T5** 同意采用 derived 语义，与 QA4 F1 一致：ledger 先有稳定 record_id；**commit trailer 写 `Supervised-Record: <record_id>`**；查询时按 trailer 反解实际 hash；ledger 不写含自身 hash 的 commit_ref。**笔误修正**：trailer 在 commit 中指向 record_id，而不是"ledger 写入 trailer"——方向是 commit → record，反解时从 commit 找 record。
+
+**T6** 同意：`reason_code: multiple_blockers` + `blockers[]`（blocker_id / code / status / evidence_refs / resolution_requirements）；reason_code 是摘要，blockers 是规范细节；全部 required blocker 关闭才解除。
+
+**T7** 同意三层分离：`state_reason_code`（为何处于该状态）/ `transition_reason_code`（为何发生转换）/ `event_type`（账本事件类型）。三个枚举分文件维护，避免 `installation_complete`、`remote_job_submitted`、`user_pause` 混在同一个枚举。
+
+**T8** 同意 `x-` 约束：`x-<namespace>-<name>`、映射标准 base reason、不得创建新转换边、不得放宽 guard/权限/审批、只增显示与项目特定分类；改变状态语义必须升级 Schema 走 CR。
+
+**T9** 同意字段级权限：Controller 管 focus/工作项/语义 remote 状态/普通 reason；remote monitor 只管对应 job 事实字段；Hook 正常只能请求 blocked、异常只写 failsafe；installer 管 installation 字段；runtime 管 revision/transaction metadata；用户不直接编辑 monitor（命令 + 批准驱动）。
+
+---
+
+## 5 个 Schema 骨架草案（下一轮细化用）
+
+### S1. 项目状态转换 schema（`schemas/state_transitions.schema.json`）
+
+```yaml
+state_transitions:
+  - id: TR-001
+    from: draft
+    to: ready
+    allowed_actors: {initiator: [user], requester: [meta-skill]}
+    requires_approval: true
+    conditions: [candidate_frozen, validation_passed, approval_valid]
+  - id: TR-002
+    from: ready
+    to: active
+    allowed_actors: {initiator: [user], requester: [cli]}
+    requires_approval: true
+    conditions: [no_live_lease, integrity_ok]
+  # ... 完整 20 行转换见 QA5 素材，已按 QA6 修订（删除 any→blocked、取消统一经 cancelling）
+```
+
+### S2. 工作项生命周期 schema（`schemas/work_item_lifecycle.schema.json`）
+
+```yaml
+work_item_types: {module: {...}, event: {...}, subtask: {...}}
+base_states: [not_started, queued, active, awaiting_review, paused,
+              blocked, complete, failed, cancelled, skipped_with_evidence, superseded]
+subsets:
+  module: [not_started, active, awaiting_review, paused, blocked,
+           complete, cancelled, superseded]
+  event: [not_started, queued, active, awaiting_review, paused, blocked,
+          complete, failed, cancelled, skipped_with_evidence, superseded]
+  subtask: [not_started, queued, active, awaiting_review, paused, blocked,
+            complete, failed, cancelled, skipped_with_evidence]
+completion_guards:
+  event: [all_required_subtasks_terminal, acceptance_passed]
+  module: [all_required_events_terminal, acceptance_passed]
+parent_child: [parent_active_before_child_start, child_terminal_before_parent_complete]
+```
+
+### S3. monitor.yaml schema（`schemas/monitor.schema.json`）
+
+```yaml
+schema_version, project_uid, monitor_revision, state, state_reason_code,
+transition_reason_code, effective_state, focus, active_work_items[],
+remote_jobs[], blockers[], review_item_uids[], lock {owner, lease_id,
+expires_at, nonce}, controller_integrity, budget_status
+# 高频字段不入此文件（T1）：lease/heartbeat → .logs/lease.json；远程进度 → .logs/remote/
+```
+
+### S4. ledger event schema（`schemas/ledger_event.schema.json`）
+
+```yaml
+record_id, timestamp, project_uid, lifecycle_epoch, module_id, event_id,
+subtask_id, session_id, framework, action, event_type, state_before,
+state_after, state_reason_code, transition_reason_code, actor {initiator,
+requester, writer}, approval_ids[], evidence_refs[], previous_record_hash,
+record_hash, commit_ref (derived)
+# T5: commit trailer Supervised-Record: <record_id> 反解实际 hash
+```
+
+### S5. transaction/recovery 算法（`schemas/transaction.schema.json` + runtime 规范）
+
+```yaml
+transaction: {transaction_id, lease_id, idempotency_key, expected_monitor_revision,
+              intent {type: transition|update, payload}, journal_path, committed}
+recovery:
+  - replay_journal: [read_wal, reapply_intent, mark_committed]
+  - on_ambiguous: [trigger_failsafe, require_repair]
+  - never: [auto_fix_corrupt_state]
+```
+
+---
+
+## 状态转换全表（QA5 素材按 QA6 修订后）
+
+| from | to | initiator | 需批准 | guard / 说明 |
+|---|---|---|---|---|
+| draft | ready | user | 冻结批准 | A4 七步；初始化 commit 是效果非前置 |
+| ready | active | user | 激活批准 | 无 live lease；完整性通过 |
+| active | active_remote | agent | 否 | A5：允许继续执行且有远程作业 |
+| active_remote | active | agent | 否 | 最后一个远程作业结束且仍有本地工作 |
+| active / active_remote | review | agent | 否 | S2 五条件之一；工作项先 awaiting_review |
+| review | complete | user | 验收批准 | A7 八项 guard |
+| review | active | user | 否（返工指令） | 用户指明问题；有剩余工作 |
+| active / active_remote | paused | user / agent | 否（自动+记录） | S8 条件；带远程作业需 S11 任一 |
+| paused | active | user | resume 批准 | 无外部依赖 |
+| ready / active / active_remote / review / paused / failed / cancelling | blocked | agent / hook | 否（自动+记录） | S16 源集；hook 仅经 runtime（A2） |
+| blocked | ready / paused / review / cancelling | user / agent | 解除确认 | S7 resume_target；永不直达执行态 |
+| ready / active / active_remote / review / paused / blocked / failed | cancelling | user | cancel 批准 | A1 统一入口 |
+| cancelling | cancelled | agent | 否 | S13 五条件 |
+| cancelling | blocked | agent | 否 | cancellation_incomplete；resume_target=cancelling |
+| active / active_remote | failed | agent | 否（自动+记录） | 无安全可验证恢复路径 |
+| failed | paused / ready | user / agent | 修复验证通过 | A8：failed_from + recovery_target；不直达 active |
+
+failsafe 路径（A2，独立于转换表）：monitor 非法 → 只写 latch + 显示 effective_state: blocked；repair 后正式记录。
+
+---
+
+## 旧回答修订汇总（进入决策账本）
+
+| 来源 | 修订 |
+|---|---|
+| QA5 素材（any→blocked） | QA6 A2：删除，改独立 failsafe 规则 |
+| QA5 素材（多状态直入 cancelled） | QA6 A1：统一经 cancelling |
+| QA5 素材（controller/hook 为 executor） | QA6 A3：writer 恒为 supervised-runtime |
+| QA5 素材（draft→ready 前置 commit） | QA6 A4：commit 是事务效果 |
+| QA5 素材（active_remote 定义） | QA6 A5：加"允许继续执行"限定 |
+| QA5 素材（remote monitor 判替代路径） | QA6 A6：只唤醒 Controller |
+| QA5 素材（父未完成子不可完成） | QA6 W2：子项满足后父项才可完成 |
+| QA5 素材（complete 需所有 Event complete） | QA6 A7：允许终态集合 |
+
+---
+
+## 下一轮冻结清单（你说的 5 项）
+
+1. 项目状态转换 Schema（S1）
+2. 工作项生命周期 Schema（S2）
+3. `monitor.yaml` Schema（S3）
+4. ledger event Schema（S4）
+5. transaction/recovery 算法（S5）
+
+以上骨架已就位；细化时我会把 guard 全部落到 JSON Schema 的 `conditions`、权限落到 `allowed_actors`，并补齐 `x-` reason code 的校验逻辑。

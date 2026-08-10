@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/generation-report.schema.json",
+  "title": "Candidate generation and exit report",
+  "type": "object",
+  "required": ["schema_version", "candidate_id", "candidate_revision", "project_uid", "candidate_manifest_hash", "result", "generated_operations", "unexecuted_operations", "git_commit", "local_installation_status", "recovery_command", "generated_at"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "candidate_id": {"type": "string", "format": "uuid"},
+    "candidate_revision": {"type": "integer", "minimum": 1},
+    "project_uid": {"type": "string", "format": "uuid"},
+    "candidate_manifest_hash": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "result": {"enum": ["generated-and-installed", "generated-awaiting-local-installation", "candidate-rejected", "initialization-incomplete", "blocked-by-conflict", "validation-failed"]},
+    "generated_operations": {"type": "array", "items": {"type": "object"}},
+    "unexecuted_operations": {"type": "array", "items": {"type": "object"}},
+    "git_commit": {"type": ["string", "null"]},
+    "local_installation_status": {"enum": ["not_installed", "installed_inactive", "active_verified", "degraded", "incompatible", "disabled"]},
+    "recovery_command": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+  "unevaluatedProperties": false
+}

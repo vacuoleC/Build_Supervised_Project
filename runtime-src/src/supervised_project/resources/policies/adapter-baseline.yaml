@@ -1,0 +1,142 @@
+schema_version: "0.1.0"
+catalog_version: "0.1.0"
+status: frozen-source-snapshot
+source: spec/adapter-capabilities.yaml
+adapters:
+  - adapter_id: codex
+    host_family: codex
+    host_surfaces: [desktop, cli]
+    assurance_class: native_enforced
+    integration_mode: native_hooks
+    tested_version_range: ">=0.1.0,<0.2.0"
+    docs_verified_at: "2026-08-06"
+    contract_version: codex-hooks-2026-08-06
+    product_status: active
+    version_commands:
+      - command: codex
+        args: [--version]
+    install_assets:
+      - package_source: adapters/codex/hooks.json
+        project_source: adapters/codex/hooks.json
+        target: .codex/hooks.json
+        category: hook_registration
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: supported
+      auto_continue: supported
+      pre_compact_checkpoint: supported
+      post_compact_recovery: supported
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+  - adapter_id: claude-code
+    host_family: claude-code
+    host_surfaces: [cli, desktop]
+    assurance_class: native_enforced
+    integration_mode: native_hooks
+    tested_version_range: ">=0.1.0,<0.2.0"
+    docs_verified_at: "2026-08-06"
+    contract_version: claude-code-hooks-2026-08-06
+    product_status: active
+    version_commands:
+      - command: claude
+        args: [--version]
+    install_assets:
+      - package_source: adapters/claude-code/settings.json
+        project_source: adapters/claude-code/settings.json
+        target: .claude/settings.json
+        category: hook_registration
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: supported
+      auto_continue: supported
+      pre_compact_checkpoint: supported
+      post_compact_recovery: supported
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+  - adapter_id: cline-sdk
+    host_family: cline
+    host_surfaces: [sdk, cli, kanban]
+    assurance_class: guarded
+    integration_mode: sdk_plugin
+    tested_version_range: ">=0.1.0,<0.2.0"
+    docs_verified_at: "2026-08-06"
+    contract_version: cline-sdk-plugins-2026-08-06
+    product_status: active
+    version_commands:
+      - command: cline
+        args: [--version]
+    install_assets:
+      - package_source: adapters/cline-sdk/package.json
+        project_source: adapters/cline-sdk/package.json
+        target: .cline/plugins/supervised-project/package.json
+        category: hook_registration
+      - package_source: adapters/cline-sdk/index.js
+        project_source: adapters/cline-sdk/index.js
+        target: .cline/plugins/supervised-project/index.js
+        category: hook_registration
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: probe_required
+      post_compact_recovery: probe_required
+      tool_pre_guard: supported
+      tool_post_observe: supported
+      session_end_observe: supported
+  - adapter_id: cline-ide
+    host_family: cline
+    host_surfaces: [vscode, jetbrains]
+    assurance_class: advisory
+    integration_mode: rules_bridge
+    tested_version_range: ">=0.1.0,<0.2.0"
+    docs_verified_at: "2026-08-06"
+    contract_version: cline-rules-2026-08-06
+    product_status: active
+    version_commands:
+      - command: cline
+        args: [--version]
+    install_assets:
+      - package_source: adapters/templates/cline-family/supervised-project.md
+        project_source: adapters/cline-ide/supervised-project.md
+        target: .clinerules/00-supervised-project.md
+        category: user_framework_config
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: unsupported
+      post_compact_recovery: unsupported
+      tool_pre_guard: unsupported
+      tool_post_observe: unsupported
+      session_end_observe: unsupported
+  - adapter_id: roo-code
+    host_family: roo
+    host_surfaces: [vscode]
+    assurance_class: advisory
+    integration_mode: rules_bridge
+    tested_version_range: ">=0.1.0,<0.2.0"
+    docs_verified_at: "2026-08-06"
+    contract_version: roo-rules-final-2026-05-15
+    product_status: retired
+    version_commands: []
+    install_assets:
+      - package_source: adapters/templates/cline-family/supervised-project.md
+        project_source: adapters/roo-code/supervised-project.md
+        target: .roo/rules/00-supervised-project.md
+        category: user_framework_config
+    expected_capabilities:
+      project_discovery: supported
+      startup_context: supported
+      stop_interception: unsupported
+      auto_continue: unsupported
+      pre_compact_checkpoint: unsupported
+      post_compact_recovery: unsupported
+      tool_pre_guard: unsupported
+      tool_post_observe: unsupported
+      session_end_observe: unsupported

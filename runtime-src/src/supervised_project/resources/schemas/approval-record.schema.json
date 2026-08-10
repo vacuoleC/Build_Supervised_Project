@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/approval-record.schema.json",
+  "title": "Supervised approval record",
+  "type": "object",
+  "required": [
+    "approval_id",
+    "project_uid",
+    "lifecycle_epoch",
+    "policy_type",
+    "action",
+    "subject_type",
+    "subject_uid",
+    "subject_hash",
+    "scope",
+    "issued_by",
+    "issued_at",
+    "expires_at",
+    "max_uses",
+    "used_count",
+    "reusable",
+    "revoked_at",
+    "evidence_refs"
+  ],
+  "properties": {
+    "approval_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "project_uid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "lifecycle_epoch": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "policy_type": {
+      "enum": [
+        "explicit",
+        "preauthorized",
+        "user-directive",
+        "cr-bound"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9_-]*|x-[a-z0-9]+-[a-z0-9-]+)$"
+    },
+    "subject_type": {
+      "enum": [
+        "project",
+        "candidate",
+        "transition",
+        "work_item",
+        "change_request",
+        "installation",
+        "directive"
+      ]
+    },
+    "subject_uid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "subject_hash": {
+      "$ref": "#/$defs/sha256"
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "project_uid",
+        "lifecycle_epoch",
+        "actions",
+        "work_item_uids",
+        "path_prefixes",
+        "change_request_id",
+        "candidate_manifest_hash"
+      ],
+      "properties": {
+        "project_uid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "lifecycle_epoch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[a-z][a-z0-9_-]*|x-[a-z0-9]+-[a-z0-9-]+)$"
+          }
+        },
+        "work_item_uids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/uuid"
+          }
+        },
+        "path_prefixes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "change_request_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate_manifest_hash": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "issued_by": {
+      "type": "object",
+      "required": [
+        "actor_type",
+        "actor_id",
+        "authenticated_by"
+      ],
+      "properties": {
+        "actor_type": {
+          "enum": [
+            "user",
+            "system"
+          ]
+        },
+        "actor_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authenticated_by": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "issued_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "expires_at": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_uses": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "used_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reusable": {
+      "type": "boolean"
+    },
+    "revoked_at": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "algorithm",
+        "public_key",
+        "signature_value",
+        "signed_payload_hash"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "ed25519"
+        },
+        "public_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature_value": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{128}$"
+        },
+        "signed_payload_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "policy_type": {
+            "enum": [
+              "explicit",
+              "user-directive"
+            ]
+          }
+        },
+        "required": [
+          "policy_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "max_uses": {
+            "const": 1
+          },
+          "reusable": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "policy_type": {
+            "const": "user-directive"
+          }
+        },
+        "required": [
+          "policy_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence_refs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "policy_type": {
+            "const": "preauthorized"
+          }
+        },
+        "required": [
+          "policy_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "expires_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "scope": {
+            "properties": {
+              "actions": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "policy_type": {
+            "const": "cr-bound"
+          }
+        },
+        "required": [
+          "policy_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "scope": {
+            "properties": {
+              "change_request_id": {
+                "$ref": "#/$defs/uuid"
+              },
+              "candidate_manifest_hash": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "unevaluatedProperties": false
+}

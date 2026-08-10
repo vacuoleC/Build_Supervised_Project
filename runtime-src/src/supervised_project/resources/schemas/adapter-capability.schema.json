@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supervised-project.local/schemas/adapter-capability.schema.json",
+  "title": "Local adapter capability report",
+  "description": "The schema, rather than a prose field count, is authoritative. Reports are local and never copied into the shared monitor.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "report_id",
+    "project_uid",
+    "workspace_instance_id",
+    "adapter_id",
+    "adapter_version",
+    "host_family",
+    "host_surface",
+    "detected_host_version",
+    "tested_version_range",
+    "docs_verified_at",
+    "contract_version",
+    "integration_mode",
+    "assurance_class",
+    "activation_state",
+    "capabilities",
+    "capability_digest",
+    "degradation_reasons",
+    "installed_files",
+    "probe"
+  ],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "report_id": {"$ref": "#/$defs/uuid"},
+    "project_uid": {"$ref": "#/$defs/uuid"},
+    "workspace_instance_id": {"$ref": "#/$defs/uuid"},
+    "adapter_id": {"enum": ["codex", "claude-code", "cline-sdk", "cline-ide", "roo-code"]},
+    "adapter_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$"},
+    "host_family": {"enum": ["codex", "claude-code", "cline", "roo"]},
+    "host_surface": {"enum": ["desktop", "cli", "sdk", "kanban", "vscode", "jetbrains"]},
+    "detected_host_version": {"type": ["string", "null"], "minLength": 1},
+    "tested_version_range": {"type": ["string", "null"], "minLength": 1},
+    "docs_verified_at": {"type": "string", "format": "date"},
+    "contract_version": {"type": "string", "minLength": 1},
+    "integration_mode": {"enum": ["native_hooks", "sdk_plugin", "rules_bridge"]},
+    "assurance_class": {"enum": ["native_enforced", "owned_loop", "guarded", "advisory"]},
+    "activation_state": {"enum": ["not_installed", "installed_inactive", "active_verified", "degraded", "incompatible", "disabled"]},
+    "capabilities": {
+      "type": "object",
+      "required": [
+        "project_discovery",
+        "startup_context",
+        "stop_interception",
+        "auto_continue",
+        "pre_compact_checkpoint",
+        "post_compact_recovery",
+        "tool_pre_guard",
+        "tool_post_observe",
+        "session_end_observe"
+      ],
+      "properties": {
+        "project_discovery": {"type": "boolean"},
+        "startup_context": {"type": "boolean"},
+        "stop_interception": {"type": "boolean"},
+        "auto_continue": {"type": "boolean"},
+        "pre_compact_checkpoint": {"type": "boolean"},
+        "post_compact_recovery": {"type": "boolean"},
+        "tool_pre_guard": {"type": "boolean"},
+        "tool_post_observe": {"type": "boolean"},
+        "session_end_observe": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "capability_digest": {"$ref": "#/$defs/sha256"},
+    "degradation_reasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^(?:[a-z][a-z0-9_]*|x-[a-z0-9]+-[a-z0-9-]+)$"}
+    },
+    "installed_files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "managed"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "managed": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "probe": {
+      "type": "object",
+      "required": ["probe_id", "probed_at", "result", "evidence_refs"],
+      "properties": {
+        "probe_id": {"$ref": "#/$defs/uuid"},
+        "probed_at": {"type": "string", "format": "date-time"},
+        "result": {"enum": ["passed", "failed", "indeterminate", "not_run"]},
+        "evidence_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      },
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"adapter_id": {"const": "codex"}}, "required": ["adapter_id"]},
+      "then": {"properties": {"host_family": {"const": "codex"}, "assurance_class": {"const": "native_enforced"}, "integration_mode": {"const": "native_hooks"}}}
+    },
+    {
+      "if": {"properties": {"adapter_id": {"const": "claude-code"}}, "required": ["adapter_id"]},
+      "then": {"properties": {"host_family": {"const": "claude-code"}, "assurance_class": {"const": "native_enforced"}, "integration_mode": {"const": "native_hooks"}}}
+    },
+    {
+      "if": {"properties": {"adapter_id": {"const": "cline-sdk"}}, "required": ["adapter_id"]},
+      "then": {"properties": {"host_family": {"const": "cline"}, "assurance_class": {"const": "guarded"}, "integration_mode": {"const": "sdk_plugin"}}}
+    },
+    {
+      "if": {"properties": {"adapter_id": {"const": "cline-ide"}}, "required": ["adapter_id"]},
+      "then": {"properties": {"host_family": {"const": "cline"}, "assurance_class": {"const": "advisory"}, "integration_mode": {"const": "rules_bridge"}}}
+    },
+    {
+      "if": {"properties": {"adapter_id": {"const": "roo-code"}}, "required": ["adapter_id"]},
+      "then": {"properties": {"host_family": {"const": "roo"}, "assurance_class": {"const": "advisory"}, "integration_mode": {"const": "rules_bridge"}}}
+    },
+    {
+      "if": {"properties": {"activation_state": {"const": "active_verified"}}, "required": ["activation_state"]},
+      "then": {
+        "properties": {
+          "detected_host_version": {"type": "string", "minLength": 1},
+          "probe": {"properties": {"result": {"const": "passed"}}},
+          "degradation_reasons": {"maxItems": 0}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"activation_state": {"enum": ["degraded", "incompatible"]}}, "required": ["activation_state"]},
+      "then": {"properties": {"degradation_reasons": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"activation_state": {"const": "not_installed"}}, "required": ["activation_state"]},
+      "then": {"properties": {"installed_files": {"maxItems": 0}}}
+    }
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "unevaluatedProperties": false
+}

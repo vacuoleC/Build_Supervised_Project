@@ -1,0 +1,192 @@
+# QA7 参考回答：Schema、Policy 与 Runtime 的边界
+
+> 总原则：**P1-P5、S1-S8、M1-M6、L1-L7、R1-R5 全部同意**，无偏离。另补 3 处衔接（R1 补充状态、L2 补充跨 epoch 规则、R5 与 E13 自动接管的边界）。文末附三层边界结论与下一步清单。
+
+---
+
+## P 组：Schema、Policy 与 Runtime 的边界
+
+**P1** 同意双文件结构：
+
+```text
+schemas/
+├── state-transitions.schema.json     # 验证结构
+├── state-transitions.yaml            # 实际转换目录（policy）
+├── work-item-lifecycle.schema.json   # 验证结构
+├── work-item-lifecycle.yaml          # 实际工作项目录（policy）
+├── monitor.schema.json
+├── ledger-event.schema.json
+└── transaction.schema.json
+```
+
+runtime 读 YAML catalog 并调用对应 guard。**三层边界正式成立**：
+
+```text
+JSON Schema ── 验证数据形状
+Policy Catalog ── 声明转换、guard ID、actor、approval policy
+supervised runtime ── 实际执行 guard、权限、CAS、WAL、原子写入
+```
+
+**P2** 同意：guard 只引用注册 ID，项目文件不得提供任意代码/Shell/Python 表达式/动态 eval；guard 由版本化 guard registry 实现，manifest 记录 `guard_registry_version`。未知 guard ID → runtime 拒绝。
+
+**P3** 同意：权限由 policy 声明、runtime 执行；JSON Schema 只验证字段合法性，runtime 判断请求是否真实满足。
+
+**P4** 同意四层放置：
+- `transaction.schema.json`：只验证 WAL record 结构；
+- recovery 算法：实现在全局 `supervised` runtime；
+- 项目 manifest：固定 runtime + recovery protocol 版本；
+- 项目 Schema snapshot：兼容性与审计；
+- Controller `SKILL.md`：只写"必须调用 runtime，不得直接修复"。
+
+**P5** 同意：生成后的 `state-transitions.yaml` 与 `work-item-lifecycle.yaml` 属 managed hash；Controller 无权修改；自定义 reason code 不改变 policy；改转换边/guard/权限必须 CR 并经 Meta Skill 重新生成；runtime 拒绝未知 guard ID。
+
+## S 组：状态转换目录修正
+
+**S1** 同意：`active/active_remote → review` 的 initiators 扩为 `[user, agent]`、requesters 扩为 `[controller, cli]`；用户触发时 `transition_reason_code: user_review_requested`。
+
+**S2** 同意增加第二条 `paused → active`（hook 自动恢复）：
+
+```yaml
+paused → active
+initiator: hook
+requester: hook
+approval_policy: preauthorized
+guards:
+  - pause_reason_is_scheduled
+  - scheduled_resume_due
+  - bound_approval_valid
+  - integrity_ok
+  - no_open_blocker
+```
+
+普通 paused 仍只能用户恢复。
+
+**S3** 同意 requester 枚举：`cli / controller / hook / remote-monitor / meta-skill / installer / runtime-recovery`；writer 不作可填字段，ledger 中由 Schema 固定为 `{"const": "supervised-runtime"}`。
+
+**S4** 同意 `requires_approval` 改为 `approval_policy` 五型：
+
+| type | 含义 |
+|---|---|
+| `none` | 确定性自动转换 |
+| `explicit` | 需要当前审批 ID |
+| `preauthorized` | 使用范围和期限明确的既有审批 |
+| `user-directive` | 用户本次指令即授权（如返工） |
+| `cr-bound` | 必须绑定 CR + candidate hash |
+
+字段：`approval_policy: {type, action, reusable}`。
+
+**S5** 同意最终子集：Module / Event / Subtask 三型各含完整 11 态（Module 无 queued 与 skipped_with_evidence？——**按你列的为准**：Module 含 failed、cancelled、superseded，无 queued；Event 全 11 态；Subtask 全 11 态）。以你列出的子集为准。
+
+**S6** 同意 `terminal_states` 与 `acceptable_for_parent_completion` 分离：
+
+```yaml
+terminal_states: [complete, failed, cancelled, skipped_with_evidence, superseded]
+acceptable_for_parent_completion:
+  complete:              {approval_required: false}
+  skipped_with_evidence: {approval_depends_on_requiredness: true}
+  cancelled:             {approval_required: true}
+  superseded:            {replacement_required: true}
+  failed:                {allowed: false}
+```
+
+failed 虽终态但不能默认满足父项完成；waiver/CR 可改变 required 项 disposition，但不能仅因"已终止"视为完成。
+
+**S7** 同意改名：`in_flight_work_items[]`（item_uid / item_type / execution_mode / observed_state）；规则：同一时间最多一个 `local + active`。
+
+**S8** 同意四组合守卫：active_remote（≥1 job running 且项目允许执行）；review/paused/blocked（job 可 running，须独立监控+有效付费授权）；cancelling（job 只能 cancelling/cancelled/approved-orphaned）；complete（无未处置 job）。
+
+## M 组：monitor.yaml
+
+**M1** 同意删除 `effective_state`：monitor 只存 `state`；runtime 按 monitor + failsafe latch + integrity 计算 effective_state；CLI/Hook 返回但不持久化回 monitor。
+
+**M2** 同意删除实时 lock 字段：`.logs/lease.json` 存 owner/lease_id/heartbeat/expires_at/nonce；monitor 存 `last_transaction_id` + `last_committed_lease_id`（仅审计）。
+
+**M3** 同意最小必需字段骨架（24 字段，含 `last_transition` 嵌套）。此骨架作为 `monitor.schema.json` 的 `required` 集。
+
+**M4** 同意：顶层 `transition_reason_code` 改为嵌套 `last_transition.transition_reason_code`，区分当前状态原因与上次转换原因。
+
+**M5** 同意：monitor 只存工作项 UID/观察状态/定位信息；完整定义与历史在设计文件与 whatwedo.jsonl。
+
+**M6** 同意：`unevaluatedProperties: false` 禁止任意未知顶层字段；扩展只进 `extensions.x-namespace-name` 且须过注册 Schema。
+
+## L 组：ledger event
+
+**L1** 同意：`module_uid / event_uid / subtask_uid`；显示 ID 作可选 snapshot `display_refs`。
+
+**L2** 同意：`sequence`（epoch 内严格递增）+ `timestamp`（UTC RFC 3339）；排序与缺失检测以 sequence 为准，不以时间为准。**补充**：epoch 切换时 sequence 重置或续号需在 policy 中固定（建议：新 epoch 从 1 重新开始，因 epoch 首条 previous hash 指向旧 epoch 终结 hash，可区分）。
+
+**L3** 同意固定 hash 规范：SHA-256 + canonical JSON（RFC 8785/JCS，避免跨语言序列化差异）；record_hash 排除自身；含 previous_record_hash；epoch 首条指向上一 epoch 终结 hash，项目首条为 null；monitor.ledger_head 匹配最新 sequence/hash。
+
+**L4** 同意 event_type 与 action 分离：event_type 决定 Schema 分支；action 是具体操作；非状态事件 state_before/after 可为 null；状态转换事件必须两者都有。
+
+**L5** 同意：commit 可绑定多个 `Supervised-Record` trailer；record 可暂 unbound；commit 后反查；final review/complete 前不得有应跟踪但仍 unbound 的 material record；heartbeat/本地诊断非 material record。
+
+**L6** 同意 correction record：`event_type: ledger_correction / corrects_record_id / correction_reason / replacement_values`；旧记录与旧 hash 永不变化；修正只改"当前解释"。
+
+**L7** 同意：ledger 只存小型结构化数据；大内容走 evidence reference；单条默认 ≤256 KiB（预算结构可调）；超限外置并记录 SHA-256。
+
+## R 组：WAL 与恢复
+
+**R1** 同意 WAL 状态机：`prepared → monitor_applied → ledger_applied → committed`，`aborted`，`ambiguous`。**补充**：新增 `initialization_incomplete`（专用于 R4 的初始化场景），与 `ambiguous` 区分——前者是确定的"初始化未完成"，后者是"无法判定"。
+
+WAL 字段按你列的 15 项；`journal_path` 由 transaction_id 推导，不进入可填内容。
+
+**R2** 同意五判定：
+
+| monitor | ledger | 判定 |
+|---|---|---|
+| 未应用 | 未应用 | 安全重放 |
+| 已应用 | 未应用 | 按 WAL 追加预定 ledger |
+| 未应用 | 已应用 | 按 WAL 应用预定 monitor |
+| 匹配 | 匹配 | committed |
+| 任一与 WAL hash 不符 | — | ambiguous + failsafe |
+| 恢复次数超限 | — | ambiguous + failsafe |
+
+**R3** 同意幂等键持久化：ledger 存 idempotency_key、monitor 存 last_transaction_id、runtime 维护可重建的本地 idempotency index（可从 ledger 重建）。
+
+**R4** 同意初始化失败处理：不自动删除已实例化文件；WAL 标 `initialization_incomplete`；创建 failsafe latch；Hook 不激活；`supervised repair --resume-initialization` 重试精确 commit；或经批准回滚生成器拥有且 hash 未变的文件；未批准不执行回滚。
+
+**R5** 同意：原 clone 的 WAL 只能由原 workspace instance 自动重放；另一 clone 发现 lease 过期 → 进入 takeover diagnosis；按 Git 跟踪的 monitor/ledger/远程事实生成恢复候选；用户批准 takeover 后获得新主 lease；无法证明一致性 → failsafe，不猜测恢复。**补充边界**（衔接 QA4 E13）：E13 的"自动接管"仅适用于**原持有者心跳死亡且无远程作业存活**的情形（lease 过期 + 心跳超时）；R5 的 takeover diagnosis 是另一条路径（涉及远程作业或一致性存疑）——**两条路径都要求用户批准**，E13 的措辞修订为"检测到失活后自动申请接管，仍须用户批准后获得 lease"。
+
+---
+
+## 三层边界结论
+
+```text
+JSON Schema（schemas/*.schema.json）
+├── 字段存在、类型、枚举、格式
+├── 静态字段间条件
+└── 按 event_type 的字段分支
+
+Policy Catalog（state-transitions.yaml / work-item-lifecycle.yaml）
+├── 允许的转换边（from → to）
+├── guard ID 引用（注册表，版本化）
+├── allowed actors（initiator / requester）
+└── approval_policy（none / explicit / preauthorized / user-directive / cr-bound）
+
+supervised runtime（全局包）
+├── guard 实际执行（live lease、approval 有效性、hash 匹配、DAG 循环、替代路径、远程事实、验收标准）
+├── CAS 写入（expected_monitor_revision + idempotency_key）
+├── WAL 事务（prepared → committed / aborted / ambiguous / initialization_incomplete）
+├── effective_state 计算（monitor + failsafe + integrity）
+└── recovery（R2 五判定、R4 初始化、R5 takeover）
+```
+
+**边界铁律**：Schema 永不产生副作用；Policy 只声明；只有 runtime 执行。Controller 与 Hook 只能请求，不能直接写。
+
+## 旧回答修订汇总
+
+| 来源 | 修订 |
+|---|---|
+| QA6 末"guard 落 JSON Schema conditions" | QA7 P1：技术不可行，三层分离 |
+| QA6 素材 S3（monitor 含 effective_state / lock） | QA7 M1/M2：删除，effective_state 运行时计算，lock 入 lease.json |
+| QA6 素材 S4（顶层 transition_reason_code） | QA7 M4：入 last_transition 嵌套 |
+| QA6 素材（module_id/event_id/subtask_id） | QA7 L1：改 *_uid + display_refs |
+| QA4 E13（自动接管） | QA7 R5 补充：自动申请 + 用户批准后获得 lease |
+
+## 下一步清单
+
+1. 枚举定稿：reason_code 全枚举、event_type 枚举、action 枚举；
+2. 每条转换的完整 guard 参数（guard ID → 参数表）；
+3. Meta Skill 渐进加载生成流程（访谈 → 候选 → 实例化 → 初始化事务）；
+4. 五个 Schema 的具体字段（已到骨架级，细化 required/unevaluatedProperties）。

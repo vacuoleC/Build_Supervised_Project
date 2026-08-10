@@ -1,0 +1,194 @@
+schema_version: "0.1.0"
+status: frozen
+source_root: ../design/source-qa
+precedence_rule: later_explicitly_approved_decisions_supersede_earlier_decisions
+
+sources:
+  QA1: {path: ../design/source-qa/QA1.txt, role: initial_interview}
+  QA2: {path: ../design/source-qa/QA2.txt, role: architecture_refinement}
+  QA3: {path: ../design/source-qa/QA3.txt, role: generator_controller_boundary}
+  QA4: {path: ../design/source-qa/QA4.txt, role: identity_cr_installation_refinement}
+  QA5: {path: ../design/source-qa/QA5.txt, role: project_state_machine_refinement}
+  QA6: {path: ../design/source-qa/QA6.txt, role: transaction_and_work_item_closure}
+  QA7: {path: ../design/source-qa/QA7.txt, role: schema_policy_runtime_boundary}
+  QA8: {path: ../design/source-qa/QA8.txt, role: shared_local_and_generation_closure}
+  QA9: {path: ../design/source-qa/QA9.txt, role: package_interview_adapter_test_closure}
+  QA10: {path: ../design/source-qa/QA10.txt, role: adapter_assurance_review_draft}
+  QA10_REVIEW: {path: ../design/source-qa/QA10-review.txt, role: final_user_confirmation}
+
+decisions:
+  - id: MS-001
+    status: frozen
+    subject: meta_skill_is_factory_not_executor
+    sources: [QA1:A1-A10, QA3:D1-D8, QA9:I1-I10]
+    implemented_by:
+      - spec/controller-protocol.yaml#roles
+      - skill/build-supervised-project/SKILL.md
+
+  - id: MS-002
+    status: frozen
+    subject: exactly_one_project_controller_skill
+    sources: [QA3:A1-A10, QA4:1-8]
+    implemented_by:
+      - spec/controller-protocol.yaml#roles
+      - spec/controller-protocol.yaml#project_identity
+      - src/supervised_project/generator/core.py
+      - skill/build-supervised-project/assets/controller-SKILL.md.tmpl
+
+  - id: MS-003
+    status: frozen
+    subject: module_event_subtask_are_data_not_skills
+    sources: [QA3:A1, QA3:B1-B10, QA6:W1-W11]
+    implemented_by:
+      - spec/controller-protocol.yaml#work_items
+      - src/supervised_project/generator/core.py
+      - skill/build-supervised-project/SKILL.md
+
+  - id: MS-004
+    status: frozen
+    subject: candidate_generation_and_seven_tuple_approval
+    sources: [QA5:S5, QA6:A4, QA8:B1-B10]
+    implemented_by: [spec/controller-protocol.yaml#candidate_generation]
+
+  - id: PRJ-001
+    status: frozen
+    subject: immutable_project_uid_and_non_overlapping_roots
+    sources: [QA4:1-5, QA5:C1]
+    implemented_by: [spec/controller-protocol.yaml#project_identity]
+
+  - id: PRJ-002
+    status: frozen
+    subject: eleven_project_states_and_failsafe_outside_transition_graph
+    sources: [QA3:G1, QA5:S1-S18, QA6:A1-A8, QA7:S1-S4]
+    supersedes: [QA1:D31-D42, QA2:E1-E15]
+    implemented_by:
+      - spec/controller-protocol.yaml#project_state_machine
+      - src/supervised_project/resources/policies/state-transitions.yaml
+
+  - id: PRJ-003
+    status: frozen
+    subject: separate_work_item_lifecycle
+    sources: [QA5:S1, QA6:W1-W11, QA7:S5-S8]
+    implemented_by:
+      - spec/controller-protocol.yaml#work_items
+      - src/supervised_project/resources/policies/work-item-lifecycle.yaml
+
+  - id: PRJ-004
+    status: frozen
+    subject: shared_monitor_and_local_operational_state_split
+    sources: [QA6:T1-T9, QA7:M1-M6, QA8:X1-X5]
+    supersedes: [QA1:C21-C30, QA2:E12-E13]
+    implemented_by: [src/supervised_project/resources/schemas/monitor.schema.json]
+
+  - id: PRJ-005
+    status: frozen
+    subject: canonical_jsonl_ledger_with_generated_markdown_view
+    sources: [QA3:G3, QA4:15-23, QA6:T4-T8, QA7:L1-L7, QA8:E1-E6]
+    supersedes: [QA1:E43-E52, QA2:F1-F4]
+    implemented_by: [src/supervised_project/resources/schemas/ledger-event.schema.json]
+
+  - id: PRJ-006
+    status: frozen
+    subject: cas_wal_and_fail_closed_recovery
+    sources: [QA6:T2-T3, QA7:R1-R5]
+    implemented_by: [src/supervised_project/resources/schemas/transaction.schema.json]
+
+  - id: PRJ-007
+    status: frozen
+    subject: schema_policy_runtime_three_layer_boundary
+    sources: [QA7:P1-P5]
+    implemented_by:
+      - src/supervised_project/resources/schemas
+      - src/supervised_project/resources/policies
+      - src/supervised_project/resources/validation.py
+
+  - id: PRJ-008
+    status: frozen
+    subject: guard_kinds_and_attestation_boundary
+    sources: [QA8:G1-G5]
+    implemented_by:
+      - src/supervised_project/resources/policies/guard-registry.yaml
+      - src/supervised_project/resources/schemas/attestation.schema.json
+      - src/supervised_project/resources/schemas/guard-result.schema.json
+
+  - id: PRJ-009
+    status: frozen
+    subject: approval_policy_and_atomic_consumption
+    sources: [QA4:9-14, QA7:S4, QA8:G6-G7]
+    implemented_by:
+      - src/supervised_project/resources/policies/approval-policies.yaml
+      - src/supervised_project/resources/schemas/approval-record.schema.json
+
+  - id: PRJ-010
+    status: frozen
+    subject: change_request_boundary
+    sources: [QA3:C4-C10, QA4:9-14, QA5:C6, QA7:P5]
+    implemented_by: [spec/controller-protocol.yaml#change_requests]
+
+  - id: PRJ-011
+    status: frozen
+    subject: budgets_external_spend_and_host_quota
+    sources: [QA2:D1-D13, QA4:27-33, QA5:C4-C6]
+    implemented_by: [spec/controller-protocol.yaml#budgets_and_external_spend]
+
+  - id: PRJ-012
+    status: frozen
+    subject: security_permissions_and_secret_boundary
+    sources: [QA1:N163-N178, QA2:C15, QA4:19-20, QA9:I6-I7]
+    implemented_by: [spec/controller-protocol.yaml#security_and_permissions]
+
+  - id: ADP-001
+    status: frozen
+    subject: four_host_families_and_five_logical_adapters
+    sources: [QA9:A1-A7, QA10:Q10-01-Q10-07, QA10_REVIEW]
+    supersedes: [QA9:A1]
+    implemented_by:
+      - spec/adapter-capabilities.yaml
+      - src/supervised_project/resources/policies/adapter-baseline.yaml
+      - src/supervised_project/adapters/catalog.py
+      - src/supervised_project/adapters/planners.py
+
+  - id: ADP-002
+    status: frozen
+    subject: capability_vector_is_compatibility_authority
+    sources: [QA10:Q10-02-Q10-07, QA10_REVIEW]
+    implemented_by:
+      - spec/adapter-capabilities.yaml
+      - src/supervised_project/resources/schemas/adapter-capability.schema.json
+      - src/supervised_project/adapters/probe.py
+      - src/supervised_project/adapters/hooks.py
+
+  - id: ADP-003
+    status: frozen
+    subject: no_cline_owned_loop_and_roo_custom_tools_opt_in_in_v0_1
+    sources: [QA10:Q10-03-Q10-04, QA10_REVIEW]
+    implemented_by:
+      - spec/adapter-capabilities.yaml
+      - src/supervised_project/resources/adapters/cline-sdk
+      - src/supervised_project/resources/adapters/templates/cline-family/supervised-project.md
+
+  - id: ENG-001
+    status: frozen
+    subject: package_names_structure_dependencies_and_gitops
+    sources: [QA2:G1-G10, QA9:P1-P11, QA10:Q10-08-Q10-09, QA10_REVIEW]
+    implemented_by:
+      - pyproject.toml
+      - spec/controller-protocol.yaml#implementation
+      - src/supervised_project/cli.py
+      - skill/build-supervised-project
+
+  - id: ENG-002
+    status: frozen
+    subject: test_quality_and_forward_test_boundaries
+    sources: [QA1:O179-O194, QA9:T1-T4, QA10:Q10-09, QA10_REVIEW]
+    implemented_by:
+      - pyproject.toml
+      - spec/controller-protocol.yaml#testing
+      - tests/test_adapters_runtime.py
+      - tests/test_meta_skill_runtime.py
+
+  - id: ENG-003
+    status: frozen
+    subject: legacy_tools_are_non_production_fixtures
+    sources: [QA3:G8, QA9:P11, QA9:T1]
+    implemented_by: [tests/fixtures/legacy-tools]
