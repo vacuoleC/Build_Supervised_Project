@@ -139,9 +139,9 @@
 | VUL-05 | ✅ 已修复（生命周期）→ 0.1.5 强化（追加式防清空） | 0.1.1 / 0.1.5 | SP `3d11b6a` / `6a831aa` | `test_pending_questions_are_append_only_*`、`test_qa_requires_substantive_answer_b04` | 单测 + 攻击者测试（清空/空壳均被拒） |
 | VUL-06 | ✅ 已修复（runtime_path 报告） | 0.1.1 | SP `3d11b6a` | preflight 相关测试 | 单测 + 模拟 preflight |
 | VUL-07 | ✅ 已修复（evidence 副本）→ 0.1.8 强化（P6 runtime_written_paths） | 0.1.1 / 0.1.8 | SP `3d11b6a` / 0.1.8 | `test_materialization_approval_checks_and_git_recovery`（P6 断言） | 单测 + 模拟物化清单核对 |
-| VUL-08 | ⚠️ 部分修复（SKILL.md 声明 Git 强制，但"非 Git 物化"路径语义未统一——见 I-03 待办） | 0.1.1 | SP `3d11b6a` | 无专项 | 待 I-03 统一契约 |
+| VUL-08 | ✅ 已修复（SKILL.md Git 硬前置契约与运行时门统一） | 0.1.1 / 0.1.9 | SP `3d11b6a` / 0.1.9 | 物化测试（--approve-git-init 门） | 单测 + 0.1.9 模拟 |
 | VUL-09 | ✅ 已修复（多布局 wheel 探测） | 0.1.1 | SP `3d11b6a` | preflight 相关测试 | 单测 |
-| VUL-10 | ⚠️ 部分修复（超时输出 error + cleanup hint；事务隔离/脏状态未实现——见 I-04 待办） | 0.1.1 | SP `3d11b6a` | 无专项 | 待 I-04 |
+| VUL-10 | ✅ 已修复（超时 dirty 标记 + 幂等清理命令） | 0.1.1 / 0.1.9 | SP `3d11b6a` / 0.1.9 | validate 超时测试 | 单测 + 0.1.9 模拟 |
 | VUL-11 | ✅ 已修复（SKILL.md 凭据引用步骤） | 0.1.1 | SP `3d11b6a` | 无专项 | 文档 + 模拟访谈 |
 
 **0.1.7 新增修复（Codex 独立审查发现，B-01~B-05 + CLI）**：见 SP `18a6136` / BSP `b9e0411`，回归测试 `test_minimal_design_rejected_by_formal_schema_b02`、`test_decision_hash_binds_answer_content_b03`、`test_qa_requires_substantive_answer_b04`、`test_probe_rejects_unknown_version_without_evidence_b05`、`test_open_requires_absolute_path_cli_fix`。验证：226 单测 + 0.1.7 多代理模拟 + 攻击者专项（攻击日志 `attack-log-017.jsonl`）。
@@ -215,6 +215,15 @@
 | S-05 | SKILL.md 明确：沙箱/VM/模拟宿主无法产生真实宿主版本信号时，probe 报 `incompatible`/`version_unverified` 是预期的 fail-closed 行为，非安装失败；不得伪造版本证据 | `SKILL.md` | ✅ 文档（0.1.10 模拟教训：模拟环境无宿主版本 → 永远 incompatible） |
 
 > 0.1.12 含运行时代码改动（registry diagnose）；wheel 从源码构建（无 pyc，可复现），234 测试通过、覆盖率 90%。
+
+## 三点二、0.1.13 修复（2026-08-10，T-01 审批 guard 前置）
+
+| 项 | 内容 | 文件 | 验证 |
+|---|---|---|---|
+| T-01 | 物化字节绑定死锁（0.1.12 模拟发现）：原字节绑定在事务 guard 求值前烙入 state，guard 拒绝（如非 user 签发者）后修正批准被 tamper 拦 → 死锁需新建候选。修复：`TransactionManager.preflight_approval` 在任何副作用前校验审批策略（只读不消费）；guard 通过后（completion）才烙字节；Git 初始化与生成文件写入移到 preflight 之后。策略拒绝时目标项目与候选零副作用，可直接重试修正批准。VUL-01"已提交字节不可静默改写"由生命周期门（completed 候选不可再物化）保留 | 运行时 `transactions/manager.py` + `candidate/materialize.py` | ✅ 新增 `test_materialize_rejects_then_retries_with_corrected_approval_t01`（拒绝保持 validated + 修正重试成功）与 `test_materialize_completed_candidate_cannot_be_reopened_t01`（completed 后重物化被生命周期拦）；236 测试通过、覆盖率 90% |
+| T-03 | SECURITY-AUDIT 状态表过时：VUL-08/VUL-10 仍标"待 I-03/I-04"，但 0.1.9 已交付 I-03/I-04 → 更新为已修复 | `SECURITY-AUDIT.md` | ✅ 文档状态与发布事实对齐 |
+
+> 0.1.13 含运行时代码改动（物化 guard 前置）；wheel 从源码构建（无 pyc，可复现），236 测试通过、覆盖率 90%。
 
 ## 三、优先修复建议（按 2026-08-10 状态更新）
 
