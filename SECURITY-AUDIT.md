@@ -225,6 +225,15 @@
 
 > 0.1.13 含运行时代码改动（物化 guard 前置）；wheel 从源码构建（无 pyc，可复现），236 测试通过、覆盖率 90%。
 
+## 三点三、0.1.14 修复（2026-08-10，U-01 物化 hook 锁内化 + S-04 probe 噪音）
+
+| 项 | 内容 | 文件 | 验证 |
+|---|---|---|---|
+| U-01 | T-01 竞态消除：物化副作用 hook（生成文件/artifacts/evidence 副本）移入 TransactionManager 锁内、权威 guard 与批准复核后、WAL 提交前。锁内策略拒绝（竞态：批准被另一进程消费/时钟过期）时目标项目零副作用（本次新建的 .git 回滚），候选保持 validated，修正批准干净重试。恢复路径先重跑 hook 把文件重写为精确期望字节再恢复 commit 失败 | 运行时 `transactions/manager.py`（materialize_hook 参数）+ `candidate/materialize.py` | ✅ 新增 `test_materialize_preflight_passes_but_locked_guard_rejects_u01`（preflight 过/锁内拒绝 → validated + 零副作用 + 修正重试成功）、`test_materialization_tampered_audit_rejected_after_completion`；239 测试通过、覆盖率 90% |
+| S-04 | probe receipts 直通分支不再把未验证的 caller evidence_refs 回显进报告审计字段（0.1.10 模拟发现的审计噪音）；无 receipts 分支保留（caller refs 已被 R-04 门验证） | 适配器 `adapters/probe.py` | ✅ 新增 `test_probe_receipts_branch_filters_caller_refs_s04`（有 receipts+伪造 → active_verified 且 evidence_refs 仅含审计路径） |
+
+> 0.1.14 含运行时代码改动（物化 hook 锁内化）；wheel 从源码构建（无 pyc，可复现），239 测试通过、覆盖率 90%。
+
 ## 三、优先修复建议（按 2026-08-10 状态更新）
 
 **第一批（高 · 治理完整性）**

@@ -12,7 +12,7 @@
 
 A **meta-skill (project factory)** that turns any long-running automation, research, content, or software project into a governed, resumable project — by interviewing you, freezing an approved design, and generating exactly **one** project-specific Controller Skill. It never executes the project's business work itself.
 
-**Version:** 0.1.13 · **License:** MIT
+**Version:** 0.1.14 · **License:** MIT
 
 #### What it does
 
@@ -97,7 +97,7 @@ Works as a plain skill in Claude Code, Codex, Cline, and Roo Code. The plugin va
 
 #### Security
 
-An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed across 0.1.1-0.1.13, with per-fix commits, versions, and regression tests recorded in `SECURITY-AUDIT.md`. This repository (Build_Supervised_Project) is the single distribution source for the skill and its bundled runtime wheel. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
+An audit of v0.1.0 found 11 issues (3 high, 5 medium, 3 low); all are fixed across 0.1.1-0.1.14, with per-fix commits, versions, and regression tests recorded in `SECURITY-AUDIT.md`. This repository (Build_Supervised_Project) is the single distribution source for the skill and its bundled runtime wheel. See `SECURITY-AUDIT.md` for the full report, per-fix locations, and verification results.
 
 #### Release provenance
 
@@ -105,6 +105,7 @@ Each release ships a clean, reproducible runtime wheel under `assets/runtime/` (
 
 | Version | Wheel sha256 |
 |---|---|
+| v0.1.14 | `a994b8aeb98408fb7ece741c271db3a5bd3af19e6d0f953c20c9df0cbb8dcea8` |
 | v0.1.13 | `78ecb7413c2d7e0f924d94fc73c701248c590c64c49eacab9cce516500665b9f` |
 | v0.1.12 | `f4698743639d2d4a3506311b7098c67a875fcbb3ef280f00c9a2a01486792c4d` |
 | v0.1.11 | `90b7fd7af48e48412dd0bb4601b08e65d5fa47c19556cd493b3b9018f04f1570` |
@@ -112,7 +113,7 @@ Each release ships a clean, reproducible runtime wheel under `assets/runtime/` (
 | v0.1.9 | `827f5b5b7235b30c0381e8bb12768177c3da3d2085e32c1739ce266f7d32ab68` |
 | v0.1.8 | `4edf05084eeb868f165e2e7c27bede7afb32a21d3381a6608e03d0c96feb973e` |
 
-Release lines on GitHub: `v0.1.0`, `v0.1.2`, `v0.1.6`, `v0.1.7`, `v0.1.8`, `v0.1.9`, `v0.1.10`, `v0.1.11`, `v0.1.12`, `v0.1.13`. The runtime source is developed in the supervised-project tree; this repository is the single distribution source for the skill and its bundled wheel.
+Release lines on GitHub: `v0.1.0`, `v0.1.2`, `v0.1.6`, `v0.1.7`, `v0.1.8`, `v0.1.9`, `v0.1.10`, `v0.1.11`, `v0.1.12`, `v0.1.13`, `v0.1.14`. The runtime source is developed in the supervised-project tree; this repository is the single distribution source for the skill and its bundled wheel.
 
 #### License
 
@@ -128,7 +129,7 @@ MIT
 
 一个**元技能（项目工厂）**：通过引导式访谈、设计冻结和批准机制，把任何一个长期运行的自动化 / 研究 / 内容 / 软件项目，转化为一个有治理、可恢复的受监管项目——每个项目只生成**一个**项目控制器 Skill。本技能自身从不执行项目的业务工作。
 
-**版本：** 0.1.13 · **许可证：** MIT
+**版本：** 0.1.14 · **许可证：** MIT
 
 #### 它能帮你做什么
 
@@ -213,7 +214,7 @@ skill/build-supervised-project/
 
 #### 安全
 
-0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1~0.1.13 逐项修复，每项修复关联提交、版本与回归测试（见 `SECURITY-AUDIT.md`）。本仓库（Build_Supervised_Project）是 skill 与其捆绑运行时 wheel 的唯一发布源。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
+0.1.0 版审计发现 11 项问题（3 高、5 中、3 低），已在 0.1.1~0.1.14 逐项修复，每项修复关联提交、版本与回归测试（见 `SECURITY-AUDIT.md`）。本仓库（Build_Supervised_Project）是 skill 与其捆绑运行时 wheel 的唯一发布源。完整报告、修复位置与验证结果见 `SECURITY-AUDIT.md`。
 
 #### 许可证
 
