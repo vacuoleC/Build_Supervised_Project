@@ -206,6 +206,16 @@
 
 > 0.1.11 为文档/纪律层修复（无运行时代码改动）；wheel 从源码构建（无 pyc，可复现）。
 
+## 三点一、0.1.12 修复（2026-08-10，registry 诊断增强 + S-03/S-05）
+
+| 项 | 内容 | 文件 | 验证 |
+|---|---|---|---|
+| R-06 | registry diagnose 跨校验：从"仅校验 registry 文档自校验"增强为"逐绑定对照磁盘"——project_root 存在性、controller_manifest.json 实际 SHA-256 对照 entry 记录、installed_hashes 对照真实文件。报告哪些绑定健康、哪些需 `install --repair`、哪些需人工处置（VUL-07 信任根恢复辅助） | 运行时 `registry/core.py` + `cli.py` | ✅ 新增 `test_registry_diagnose_crosschecks_ondisk_state`（正常/篡改/缺失/目录消失四态）+ 234 测试通过 |
+| S-03 | 回归测试锁定"manifest 哈希随 candidate_revision 变化"语义（generate 后 revision 2 vs validate 后 revision 3，哈希必不同）——防未来重构静默破坏批准绑定 | 测试 `test_candidate_runtime.py` | ✅ 新增 `test_manifest_hash_changes_from_generate_to_validate_s03` |
+| S-05 | SKILL.md 明确：沙箱/VM/模拟宿主无法产生真实宿主版本信号时，probe 报 `incompatible`/`version_unverified` 是预期的 fail-closed 行为，非安装失败；不得伪造版本证据 | `SKILL.md` | ✅ 文档（0.1.10 模拟教训：模拟环境无宿主版本 → 永远 incompatible） |
+
+> 0.1.12 含运行时代码改动（registry diagnose）；wheel 从源码构建（无 pyc，可复现），234 测试通过、覆盖率 90%。
+
 ## 三、优先修复建议（按 2026-08-10 状态更新）
 
 **第一批（高 · 治理完整性）**

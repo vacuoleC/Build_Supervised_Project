@@ -132,6 +132,8 @@ Treat adapter installation as an independent local transaction. First run `super
 
 Then run `supervised adapter probe` for the actual logical adapter and host surface. Unknown host versions, missing required capabilities, untrusted Hooks, and file drift must not become `active_verified`. Expect advisory adapters to report `degraded`; Roo Code additionally reports its retired-product limitation. Keep capability reports local and never copy installation state into shared `monitor.yaml`.
 
+In a sandbox, VM, or simulated host that cannot produce a real host-version signal, probe reports `incompatible` with `version_unverified` and all required capabilities unverified. That is expected fail-closed behavior for an environment without a genuine host, not an installation failure: report the state, do not fabricate version evidence, and do not attempt to force `active_verified`. If the project later runs on a real host, re-probe there.
+
 ## Finish
 
 Emit one exit report containing candidate and project IDs, final manifest hash, generated and unexecuted operations, Git commit, local installation/probe state, and exact recovery or next command. Stop. A later request to execute project work must load the generated `<project-slug>-controller` Skill, not this Meta Skill.
