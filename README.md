@@ -48,13 +48,13 @@ Before you start:
 #### Requirements
 
 - Python >= 3.10 with `pipx` or `uv`
-- The `supervised-project` runtime (0.1.x line)
+- The `supervised-project` runtime (0.1.x line), installed from the **bundled wheel** in `assets/runtime/` (the runtime is not published to PyPI)
 
 ```bash
-pipx install --force "supervised-project>=0.1.10,<0.2"
+pipx install --force "assets/runtime/supervised_project-0.1.14-py3-none-any.whl"
 ```
 
-The skill ships with a bundled wheel in `assets/runtime/`; `scripts/preflight.py` checks for the runtime and reports the exact install command if it is missing.
+The exact wheel filename follows the current release; `scripts/preflight.py` checks for the runtime and reports the exact install command (using the bundled wheel) if it is missing or outdated.
 
 #### Usage
 
@@ -165,13 +165,13 @@ MIT
 #### 环境要求
 
 - Python >= 3.10，配 `pipx` 或 `uv`
-- `supervised-project` 运行时（0.1.x）
+- `supervised-project` 运行时（0.1.x），从 `assets/runtime/` 内的**捆绑 wheel** 安装（运行时未发布到 PyPI）
 
 ```bash
-pipx install --force "supervised-project>=0.1.10,<0.2"
+pipx install --force "assets/runtime/supervised_project-0.1.14-py3-none-any.whl"
 ```
 
-技能自带运行时安装包（`assets/runtime/`）；`scripts/preflight.py` 会先检查运行时是否就绪，缺失时直接告诉你安装命令。
+wheel 文件名随当前版本变化；`scripts/preflight.py` 会先检查运行时是否就绪，缺失或过旧时直接告诉你确切的安装命令（指向捆绑 wheel）。
 
 #### 怎么用
 

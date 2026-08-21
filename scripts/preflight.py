@@ -80,9 +80,12 @@ def _recovery_commands() -> list[str]:
             f'pipx install --force "{wheel}"',
             f'uv tool install --force "{wheel}"',
         ]
+    # No bundled wheel found: the runtime is not published to PyPI, so there is
+    # no installable spec — report the missing artifact explicitly rather than
+    # suggesting a PyPI install that cannot resolve.
     return [
-        'pipx install --force "supervised-project>=0.1.10,<0.2"',
-        'uv tool install --force "supervised-project>=0.1.10,<0.2"',
+        'pipx install --force "<path-to>/supervised_project-<version>-py3-none-any.whl"',
+        'uv tool install --force "<path-to>/supervised_project-<version>-py3-none-any.whl"',
     ]
 
 
